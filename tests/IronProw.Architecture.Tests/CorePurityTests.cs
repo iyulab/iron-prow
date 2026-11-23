@@ -9,7 +9,7 @@ public class CorePurityTests
 {
     // Forbidden: iyulab implementation assemblies must never be in IronProw.Core's closure.
     private static readonly string[] ForbiddenPrefixes =
-        ["IronHive.", "FluxGuard", "FluxIndex", "LMSupply", "FileFlux", "WebFlux", "IronProw.IronHive", "IronProw.FluxGuard", "IronProw.LMSupply"];
+        ["IronHive.", "FluxGuard", "FluxIndex", "LMSupply", "FileFlux", "WebFlux", "IronProw.IronHive", "IronProw.FluxGuard", "IronProw.LMSupply", "IronProw.TokenMeter", "TokenMeter"];
 
     [Fact]
     public void Core_does_not_reference_iyulab_implementations()

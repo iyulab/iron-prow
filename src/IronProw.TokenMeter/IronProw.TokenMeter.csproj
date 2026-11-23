@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>IronProw.TokenMeter</PackageId>
+    <Description>iron-prow adapter: tier requests (tier:balanced) resolved per candidate from the TokenMeter model catalog, so a fallback to another vendor keeps the class of model.</Description>
+    <PackageTags>llm;ichatclient;safe-inference;model-catalog;tiers;iron-prow</PackageTags>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../IronProw.Core/IronProw.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="TokenMeter" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="IronProw.TokenMeter.Tests" />
+  </ItemGroup>
+</Project>

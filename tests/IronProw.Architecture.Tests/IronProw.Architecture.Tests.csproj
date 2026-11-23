@@ -25,5 +25,6 @@
     <ProjectReference Include="../../src/IronProw.FluxGuard/IronProw.FluxGuard.csproj" />
     <ProjectReference Include="../../src/IronProw.IronHive/IronProw.IronHive.csproj" />
     <ProjectReference Include="../../src/IronProw.LMSupply/IronProw.LMSupply.csproj" />
+    <ProjectReference Include="../../src/IronProw.TokenMeter/IronProw.TokenMeter.csproj" />
   </ItemGroup>
 </Project>

@@ -26,7 +26,7 @@ public class ReadmeSnippetCompileTests
     private static readonly SnippetCompiler Compiler = new(SnippetCompiler.ReferencesFor(
         [.. new[]
         {
-            "IronProw.Core", "IronProw.FluxGuard", "IronProw.IronHive", "IronProw.LMSupply",
+            "IronProw.Core", "IronProw.FluxGuard", "IronProw.IronHive", "IronProw.LMSupply", "IronProw.TokenMeter", "TokenMeter",
             "LMSupply.Generator", "LMSupply.Core", "FluxGuard",
             "Microsoft.Extensions.AI", "Microsoft.Extensions.AI.Abstractions",
             "Microsoft.Extensions.DependencyInjection", "Microsoft.Extensions.DependencyInjection.Abstractions",

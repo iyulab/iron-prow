@@ -8,10 +8,14 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ### Added
 - **Request a tier instead of a model: `ChatOptions.ModelId = "tier:balanced"`.** The gateway asks the registered `IModelAliasResolver`s (new contract in `IronProw.Core`, string-based, no catalog dependency) for the model each candidate serves, per candidate, so a fallback onto another vendor answers with that vendor's model of the same tier instead of its default model. A candidate no resolver has a model for is passed over without a call (`ProwTransitionKind.Skipped`, new `ProwFailureReason.AliasNotServed`); when none is left the request throws `InvalidOperationException` before any call. With no resolver registered, `tier:...` stays an ordinary model name. `ProwTransition.ModelId` reports the concrete model each candidate was sent. Helpers: `ModelAliases.Tier(rung)` / `ModelAliases.TryParseTier`.
+- **New package `IronProw.TokenMeter`**: `AddTokenMeterAliases(...)` resolves tiers from the TokenMeter model catalog (`entry < basic < balanced < advanced < frontier`, the provider's latest generally available model of the rung, or a line name such as `sonnet`). `TokenMeterAliasOptions.Fallback` (`Lower` / `Higher`) accepts the nearest rung when a vendor has none (default: pass the candidate over), `IncludePreview`, and `AvailableModels` (the ids an account serves - the answer is the latest among them).
 - **`ProviderRegistration.Catalog`** (and an optional `catalog` argument of `AddProvider`, `ByoPreset.Catalog`): the name a candidate's models are catalogued under. `AddIronHiveOpenAI` / `AddIronHiveAnthropic` / `AddIronHiveGoogleAI` set `OpenAI` / `Anthropic` / `Google`; the Grok preset sets `xAI`; LAN and local candidates have none.
 
 ### Changed
 - **Breaking: `ProviderKind.Frontier` is renamed `ProviderKind.Cloud`.** The locus enum named where a provider runs, and `frontier` is now also the top rung of a tier. Migration: replace `ProviderKind.Frontier` with `ProviderKind.Cloud`; a custom `IProviderSelector` that switches on the kind changes the same way. Behaviour is unchanged.
+
+### Dependencies
+- New pin `TokenMeter` 0.18.0 for `IronProw.TokenMeter` (the release that adds capability tiers).
 
 ## [0.24.0] - 2026-12-02
 

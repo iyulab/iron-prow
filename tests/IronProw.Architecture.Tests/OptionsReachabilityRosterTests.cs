@@ -19,6 +19,7 @@ public class OptionsReachabilityRosterTests
         Assembly.Load("IronProw.FluxGuard"),
         Assembly.Load("IronProw.IronHive"),
         Assembly.Load("IronProw.LMSupply"),
+        Assembly.Load("IronProw.TokenMeter"),
     ];
 
     /// <summary>Options accepted as unread today, each with the reason. Shrink this list; never grow it silently.</summary>

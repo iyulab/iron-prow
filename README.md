@@ -15,12 +15,14 @@
 | `IronProw.IronHive` | IronHive provider 어댑터 — OpenAI · Anthropic · GoogleAI (frontier) · GpuStack · OpenAI-Compatible/Ollama (LAN) |
 | `IronProw.FluxGuard` | FluxGuard guardrail 어댑터 (`IGuard` 구현) |
 | `IronProw.LMSupply` | 로컬 추론 안전 래퍼 (length-bounding + readiness gate) |
+| `IronProw.TokenMeter` | 단계 요청(`tier:balanced`)을 후보마다 TokenMeter 모델 카탈로그로 풀어 주는 어댑터 |
 
 ```bash
 dotnet add package IronProw.Core
 dotnet add package IronProw.IronHive    # frontier provider adapters
 dotnet add package IronProw.FluxGuard  # guardrail adapter
 dotnet add package IronProw.LMSupply   # local-provider safety adapter
+dotnet add package IronProw.TokenMeter # tier requests resolved per candidate
 ```
 
 ## Quick Start
@@ -267,6 +269,46 @@ sealed class ShortRequestsStayLocal : IProviderSelector
 **fallback 과 모델 이름**: 요청의 `ChatOptions.ModelId` 는 그 요청이 향한 provider(선택기 순서의 첫 후보)의 모델 이름이다. 다른 후보로 fallback 할 때 게이트웨이는 그 이름을 빼고 보낸다 — 다른 provider 는 그 이름을 모르거나(«unknown model») 거절해(«model has no price») fallback 이 성공할 수 없기 때문이다. 그 후보의 클라이언트가 자기 기본 모델로 답한다. 후보가 같은 이름을 서빙하면 `.ServeModels("<provider id>", "…")`(어느 어댑터가 등록한 후보든 — `AddIronHive*` · `AddLMSupplyLocal` 포함; 테넌트 resolver 는 `ProviderRegistration { ServedModels = … }`)로 알리면 이름을 유지한다. 여러 모델을 서빙하는 서버를 이름으로 고르는 경우에는 반드시 알린다 — 알리지 않으면 그 서버로의 fallback 은 그 서버의 기본 모델이 답한다. 모든 후보에 이름을 그대로 보내려면 `opt.FallbackKeepsModelId = true`.
 
 **스트리밍 동등성**: retry·fallback은 `GetResponseAsync`와 `GetStreamingResponseAsync` 양쪽에 동일하게 적용된다. 스트리밍의 복원력 창은 **"첫 `ChatResponseUpdate`가 yield되기 전"** 이다 — 첫 청크 이전에 발생한 실패(예: OpenAI 호환 호출이 첫 `MoveNextAsync`에서 던지는 connection-refused / 404 / model-not-found)는 same-provider retry(Retryable) 또는 next-provider fallback(FallbackEligible)으로 처리된다. 첫 청크가 emit된 뒤의 실패는 provider를 바꾸면 이중 emit이 되므로 그대로 전파된다.
+
+### 단계로 요청하기 — `tier:balanced`
+
+모델 이름은 공급자의 것이라, fallback 하면 게이트웨이가 그 이름을 빼고 보내고 다음 후보의 기본 모델이 답한다(위 «fallback 과 모델 이름»). 응용이 원한 것이 «중간 크기 모델» 이었다면 그 의도가 fallback 에서 사라진다. 모델 대신 **단계**를 요청하면 게이트웨이가 후보마다 그 후보의 모델로 풀어서 보낸다:
+
+```csharp
+using IronProw.Core;
+using IronProw.IronHive;
+using IronProw.TokenMeter;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using TokenMeter;
+
+var services = new ServiceCollection();
+services.AddIronProw()
+        .AddIronHiveAnthropic(
+            id: "anthropic",
+            priority: 10,
+            modelId: "claude-sonnet-5-5",
+            configure: cfg => cfg.ApiKey = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")!)
+        .AddIronHiveOpenAI(
+            id: "openai",
+            priority: 5,
+            modelId: "gpt-6.1-terra",
+            configure: cfg => cfg.ApiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY")!)
+        .AddTokenMeterAliases(o => o.Fallback = TierFallback.None);   // 기본: 단계가 비는 후보는 건너뛴다
+
+await using var provider = services.BuildServiceProvider();
+IChatClient chat = provider.GetRequiredService<IChatClient>();
+
+// Anthropic 이 죽어 OpenAI 로 fallback 해도, OpenAI 의 balanced 모델이 답한다
+var response = await chat.GetResponseAsync("Hello", new ChatOptions { ModelId = ModelAliases.Tier("balanced") });
+```
+
+- 요청의 `ChatOptions.ModelId` 를 `tier:<이름>` 으로 쓰면(`ModelAliases.Tier("balanced")`) 등록된 `IModelAliasResolver` 가 후보마다 보낼 모델을 정한다. `AddTokenMeterAliases()` 는 TokenMeter 카탈로그로 푼다: 단계는 `entry < basic < balanced < advanced < frontier` 이고 **한 공급자 안의 서열**이다(공급자 사이의 동등을 뜻하지 않는다). 계열 이름(`tier:sonnet`)도 받는다.
+- 후보가 어느 카탈로그의 모델인지는 `ProviderRegistration.Catalog` 가 말한다. `AddIronHiveOpenAI` · `AddIronHiveAnthropic` · `AddIronHiveGoogleAI` 와 BYO 프리셋(`ByoPreset.Catalog`)이 채우고, LAN · 로컬 후보는 없다 — 그런 후보는 단계 요청에서 건너뛴다(`ProwTransitionKind.Skipped`, `ProwFailureReason.AliasNotServed`; 호출은 하지 않는다).
+- 공급자에 그 단계의 계열이 없으면 이웃 단계로 대신하지 않고 그 후보를 건너뛴다. `TokenMeterAliasOptions.Fallback`(`Lower` / `Higher`)이 가까운 단계를 쓰게 한다. 어느 후보도 풀지 못하면 호출 전에 `InvalidOperationException`.
+- `TokenMeterAliasOptions.AvailableModels` 로 후보 계정이 실제 서빙하는 id 목록(예: BYO 프로브가 나열한 것)을 주면 그 안에서 최신을 고른다.
+- 보낸 구체 모델은 `ProwTransition.ModelId`, 답한 모델은 `ChatResponse.ModelId` 에 있다.
+- 해석기가 하나도 등록되지 않으면 `tier:…` 는 평범한 모델 이름이다. LAN 서버처럼 카탈로그가 없는 후보는 `IModelAliasResolver` 를 직접 구현해(운영자가 단계를 서빙 모델 이름에 매긴 표) 등록한다.
 
 ### 멀티테넌트 — per-tenant provider resolution
 
