@@ -35,12 +35,19 @@ public enum ByoWire
 /// and which provider serves it. Display names and wording are the application's.
 /// </summary>
 /// <param name="Id">Stable preset id (<c>openai</c>, <c>anthropic</c>, <c>gemini</c>, <c>grok</c>, <c>ollama</c>, <c>gpustack</c>, <c>custom</c>).</param>
-/// <param name="Kind">Where the gateway places it: <see cref="ProviderKind.Frontier"/> or <see cref="ProviderKind.Lan"/>.</param>
+/// <param name="Kind">Where the gateway places it: <see cref="ProviderKind.Cloud"/> or <see cref="ProviderKind.Lan"/>.</param>
 /// <param name="Wire">The provider that serves it.</param>
 /// <param name="DefaultBaseUrl">The base URL used when the user leaves it empty, or null when the user must supply one.</param>
 /// <param name="ApiKeyRequired">Whether the endpoint refuses requests without a key (local servers accept none).</param>
 public sealed record ByoPreset(string Id, ProviderKind Kind, ByoWire Wire, string? DefaultBaseUrl, bool ApiKeyRequired)
 {
+    /// <summary>
+    /// The name the preset's models are catalogued under (<c>OpenAI</c>, <c>Anthropic</c>, <c>Google</c>, <c>xAI</c>), or null for
+    /// a server whose models the application chooses (Ollama, GPUStack, any other). A registration made from the preset carries it
+    /// as <see cref="ProviderRegistration.Catalog"/>, so a tier request can be resolved for it.
+    /// </summary>
+    public string? Catalog { get; init; }
+
     /// <summary>True when the user must supply a base URL (there is no default).</summary>
     public bool BaseUrlRequired => DefaultBaseUrl is null;
 }
@@ -145,16 +152,16 @@ public static class ByoPresets
     internal const string GpuStackBaseUrl = "http://localhost:8080";
 
     /// <summary>OpenAI. Base URL optional (the SDK default), key required.</summary>
-    public static ByoPreset OpenAI { get; } = new("openai", ProviderKind.Frontier, ByoWire.OpenAI, "https://api.openai.com/v1", ApiKeyRequired: true);
+    public static ByoPreset OpenAI { get; } = new("openai", ProviderKind.Cloud, ByoWire.OpenAI, "https://api.openai.com/v1", ApiKeyRequired: true) { Catalog = "OpenAI" };
 
     /// <summary>Anthropic. Base URL optional (the SDK default), key required.</summary>
-    public static ByoPreset Anthropic { get; } = new("anthropic", ProviderKind.Frontier, ByoWire.Anthropic, "https://api.anthropic.com", ApiKeyRequired: true);
+    public static ByoPreset Anthropic { get; } = new("anthropic", ProviderKind.Cloud, ByoWire.Anthropic, "https://api.anthropic.com", ApiKeyRequired: true) { Catalog = "Anthropic" };
 
     /// <summary>Google Gemini. Base URL optional (the SDK default), key required.</summary>
-    public static ByoPreset Gemini { get; } = new("gemini", ProviderKind.Frontier, ByoWire.GoogleAI, "https://generativelanguage.googleapis.com", ApiKeyRequired: true);
+    public static ByoPreset Gemini { get; } = new("gemini", ProviderKind.Cloud, ByoWire.GoogleAI, "https://generativelanguage.googleapis.com", ApiKeyRequired: true) { Catalog = "Google" };
 
     /// <summary>xAI Grok, over its OpenAI-compatible API. Key required.</summary>
-    public static ByoPreset Grok { get; } = new("grok", ProviderKind.Frontier, ByoWire.OpenAICompatible, "https://api.x.ai/v1", ApiKeyRequired: true);
+    public static ByoPreset Grok { get; } = new("grok", ProviderKind.Cloud, ByoWire.OpenAICompatible, "https://api.x.ai/v1", ApiKeyRequired: true) { Catalog = "xAI" };
 
     /// <summary>A local Ollama server. Key optional.</summary>
     public static ByoPreset Ollama { get; } = new("ollama", ProviderKind.Lan, ByoWire.OpenAICompatible, OllamaBaseUrl, ApiKeyRequired: false);
@@ -619,7 +626,7 @@ public static class ByoPresets
         {
             var generator = new OpenAICompatibleMessageGenerator(CompatibleConfig(preset, entered));
             return new global::IronHive.Extensions.AI.ChatClientAdapter(generator, modelId, preset.Id);
-        });
+        }, catalog: preset.Catalog);
     }
 
     // A status lets the app tell a bad key (401/403) from a wrong address (404). Every IronHive model finder reports a

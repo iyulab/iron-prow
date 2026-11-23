@@ -22,6 +22,7 @@ public sealed class SelectingChatClient : IChatClient
     private readonly IronProwOptions _options;
     private readonly ProviderHealthTracker _health;
     private readonly IReadOnlyList<IHttpFailureReader> _failureReaders;
+    private readonly IModelAliasResolver[] _aliasResolvers;
 
     /// <summary>Creates a gateway that owns its own provider health memory.</summary>
     public SelectingChatClient(
@@ -59,6 +60,8 @@ public sealed class SelectingChatClient : IChatClient
         // The readers AddIronProw (and provider adapters) registered; a hand-built gateway gets the built-in one.
         var readers = (services?.GetService(typeof(IEnumerable<IHttpFailureReader>)) as IEnumerable<IHttpFailureReader>)?.ToArray();
         _failureReaders = readers is { Length: > 0 } ? readers : HttpFailureReaders.BuiltIn;
+        // The resolvers an adapter registered; none means a name that looks like a tier request is an ordinary model name.
+        _aliasResolvers = (services?.GetService(typeof(IEnumerable<IModelAliasResolver>)) as IEnumerable<IModelAliasResolver>)?.ToArray() ?? [];
     }
 
     private static IronProwOptions Require(IronProwOptions options)
@@ -74,13 +77,13 @@ public sealed class SelectingChatClient : IChatClient
         var order = Arrange(selected);
         if (order.Count == 0)
             throw new InvalidOperationException("No inference providers are registered.");
+        var plan = Plan(order, target, options);
 
         Exception? last = null;
-        for (var i = 0; i < order.Count; i++)
+        for (var i = 0; i < plan.Count; i++)
         {
-            var reg = order[i];
-            var attemptOptions = OptionsFor(reg, target, options);
-            var attemptClient = BuildAttempt(reg, i, order.Count, attemptOptions?.ModelId);
+            var (reg, attemptOptions) = plan[i];
+            var attemptClient = BuildAttempt(reg, i, plan.Count, attemptOptions?.ModelId);
             try
             {
                 var response = await attemptClient.GetResponseAsync(list, attemptOptions, cancellationToken).ConfigureAwait(false);
@@ -98,7 +101,7 @@ public sealed class SelectingChatClient : IChatClient
                     throw;
                 _health.RecordFailure(reg.Id);
                 last = ex; // try next candidate
-                ReportLeaving(reg, i, order.Count, verdict, ex, attemptOptions?.ModelId);
+                ReportLeaving(reg, i, plan.Count, verdict, ex, attemptOptions?.ModelId);
             }
         }
         throw last ?? new InvalidOperationException("All providers failed.");
@@ -115,17 +118,17 @@ public sealed class SelectingChatClient : IChatClient
         var order = Arrange(selected);
         if (order.Count == 0)
             throw new InvalidOperationException("No inference providers are registered.");
+        var plan = Plan(order, target, options);
 
         // Mirror the non-streaming path: try providers in priority order, degrading on non-terminal failures.
         // The resilience window is "no ChatResponseUpdate yielded yet" — once a chunk is emitted, switching
         // providers would double-emit, so any later failure propagates. (Per-provider retry lives inside the
         // ResilienceChatClient the attempt is wrapped in, using the same before-first-chunk rule.)
         Exception? last = null;
-        for (var i = 0; i < order.Count; i++)
+        for (var i = 0; i < plan.Count; i++)
         {
-            var reg = order[i];
-            var attemptOptions = OptionsFor(reg, target, options);
-            var attemptClient = BuildAttempt(reg, i, order.Count, attemptOptions?.ModelId);
+            var (reg, attemptOptions) = plan[i];
+            var attemptClient = BuildAttempt(reg, i, plan.Count, attemptOptions?.ModelId);
             await using var enumerator = attemptClient.GetStreamingResponseAsync(list, attemptOptions, cancellationToken)
                 .GetAsyncEnumerator(cancellationToken);
             var yielded = false;
@@ -149,7 +152,7 @@ public sealed class SelectingChatClient : IChatClient
                         throw;
                     _health.RecordFailure(reg.Id);
                     last = ex; // try next candidate
-                    ReportLeaving(reg, i, order.Count, verdict, ex, attemptOptions?.ModelId);
+                    ReportLeaving(reg, i, plan.Count, verdict, ex, attemptOptions?.ModelId);
                     break; // dispose this enumerator, then advance to the next provider
                 }
                 if (!hasNext)
@@ -200,6 +203,57 @@ public sealed class SelectingChatClient : IChatClient
             arranged.Add(reg);
         }
         return arranged;
+    }
+
+    /// <summary>
+    /// The candidates to try, each with the options it is sent. A request that names a tier (<c>tier:balanced</c>) is
+    /// resolved for every candidate by the registered <see cref="IModelAliasResolver"/>s; a candidate none of them has a model
+    /// for is passed over (reported as <see cref="ProwTransitionKind.Skipped"/>), and when none is left the request fails
+    /// here, before any call. Any other request is planned as before (<see cref="OptionsFor"/>).
+    /// </summary>
+    private List<(ProviderRegistration Reg, ChatOptions? Options)> Plan(
+        IReadOnlyList<ProviderRegistration> order, string? target, ChatOptions? options)
+    {
+        var plan = new List<(ProviderRegistration, ChatOptions?)>(order.Count);
+
+        if (_aliasResolvers.Length > 0 && options?.ModelId is { } requested && ModelAliases.TryParseTier(requested, out var alias))
+        {
+            for (var i = 0; i < order.Count; i++)
+            {
+                var reg = order[i];
+                var model = ResolveAlias(reg, alias);
+                if (model is null)
+                {
+                    Report(new ProwTransition(ProwTransitionKind.Skipped, reg.Id, i, order.Count, ErrorClassification.FallbackEligible, null)
+                    {
+                        Reason = ProwFailureReason.AliasNotServed,
+                    });
+                    continue;
+                }
+
+                var resolved = options.Clone();
+                resolved.ModelId = model;
+                plan.Add((reg, resolved));
+            }
+
+            if (plan.Count == 0)
+                throw new InvalidOperationException($"No registered provider serves '{requested}': no model alias resolver has a model for it.");
+            return plan;
+        }
+
+        foreach (var reg in order)
+            plan.Add((reg, OptionsFor(reg, target, options)));
+        return plan;
+    }
+
+    private string? ResolveAlias(ProviderRegistration reg, string alias)
+    {
+        foreach (var resolver in _aliasResolvers)
+        {
+            if (resolver.Resolve(reg, alias) is { Length: > 0 } model)
+                return model;
+        }
+        return null;
     }
 
     /// <summary>

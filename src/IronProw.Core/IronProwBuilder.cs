@@ -19,9 +19,14 @@ public sealed class IronProwBuilder
     public IServiceCollection Services => _services;
 
     /// <summary>Registers an inference provider candidate.</summary>
-    public IronProwBuilder AddProvider(string id, ProviderKind kind, int priority, Func<IServiceProvider, IChatClient> factory)
+    /// <param name="id">Stable unique identifier.</param>
+    /// <param name="kind">Deployment locus.</param>
+    /// <param name="priority">Selection priority; higher wins under the default selector.</param>
+    /// <param name="factory">Builds the raw provider client from DI.</param>
+    /// <param name="catalog">The name the candidate's models are catalogued under (see <see cref="ProviderRegistration.Catalog"/>), or null.</param>
+    public IronProwBuilder AddProvider(string id, ProviderKind kind, int priority, Func<IServiceProvider, IChatClient> factory, string? catalog = null)
     {
-        _services.AddSingleton(new ProviderRegistrationMarker(new ProviderRegistration(id, kind, priority, factory)));
+        _services.AddSingleton(new ProviderRegistrationMarker(new ProviderRegistration(id, kind, priority, factory) { Catalog = catalog }));
         return this;
     }
 

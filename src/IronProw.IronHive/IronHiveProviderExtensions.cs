@@ -17,7 +17,7 @@ namespace IronProw.IronHive;
 public static class IronHiveProviderExtensions
 {
     /// <summary>
-    /// Registers an ironhive OpenAI provider as a <see cref="ProviderKind.Frontier"/> candidate.
+    /// Registers an ironhive OpenAI provider as a <see cref="ProviderKind.Cloud"/> candidate.
     /// </summary>
     /// <param name="builder">The iron-prow builder.</param>
     /// <param name="id">Unique provider id for the gateway registry.</param>
@@ -36,7 +36,7 @@ public static class IronHiveProviderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Frontier, priority, BuiltOnce(() =>
+        return builder.AddProvider(id, ProviderKind.Cloud, priority, BuiltOnce(() =>
         {
             // Preserve the deployed wire protocol: this adapter has always spoken Chat Completions
             // (0.2.1 on ironhive 0.7.9; 0.2.2 pinned OpenAIApiSurface.ChatCompletions on 0.8.2).
@@ -49,11 +49,11 @@ public static class IronHiveProviderExtensions
             configure(config);
             var generator = new global::IronHive.Providers.OpenAI.Compatible.ChatCompletion.ChatCompletionMessageGenerator(config);
             return new ChatClientAdapter(generator, modelId, "openai");
-        }));
+        }), catalog: "OpenAI");
     }
 
     /// <summary>
-    /// Registers an ironhive Anthropic provider as a <see cref="ProviderKind.Frontier"/> candidate.
+    /// Registers an ironhive Anthropic provider as a <see cref="ProviderKind.Cloud"/> candidate.
     /// </summary>
     /// <param name="builder">The iron-prow builder.</param>
     /// <param name="id">Unique provider id for the gateway registry.</param>
@@ -72,17 +72,17 @@ public static class IronHiveProviderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Frontier, priority, BuiltOnce(() =>
+        return builder.AddProvider(id, ProviderKind.Cloud, priority, BuiltOnce(() =>
         {
             var config = new AnthropicConfig();
             configure(config);
             var generator = new AnthropicMessageGenerator(config);
             return new ChatClientAdapter(generator, modelId, "anthropic");
-        }));
+        }), catalog: "Anthropic");
     }
 
     /// <summary>
-    /// Registers an ironhive GoogleAI provider as a <see cref="ProviderKind.Frontier"/> candidate.
+    /// Registers an ironhive GoogleAI provider as a <see cref="ProviderKind.Cloud"/> candidate.
     /// </summary>
     /// <param name="builder">The iron-prow builder.</param>
     /// <param name="id">Unique provider id for the gateway registry.</param>
@@ -101,13 +101,13 @@ public static class IronHiveProviderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Frontier, priority, BuiltOnce(() =>
+        return builder.AddProvider(id, ProviderKind.Cloud, priority, BuiltOnce(() =>
         {
             var config = new GoogleAIConfig();
             configure(config);
             var generator = new GoogleAIMessageGenerator(config);
             return new ChatClientAdapter(generator, modelId, "googleai");
-        }));
+        }), catalog: "Google");
     }
 
     /// <summary>

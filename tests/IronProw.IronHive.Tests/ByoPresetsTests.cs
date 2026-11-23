@@ -30,9 +30,9 @@ public class ByoPresetsTests
     {
         ByoPresets.All.Select(p => p.Id).Should().OnlyHaveUniqueItems();
         ByoPresets.All.Where(p => p.BaseUrlRequired).Select(p => p.Id).Should().Equal("custom");
-        ByoPresets.All.Where(p => p.Kind == ProviderKind.Frontier).Select(p => p.Id)
+        ByoPresets.All.Where(p => p.Kind == ProviderKind.Cloud).Select(p => p.Id)
             .Should().BeEquivalentTo("openai", "anthropic", "gemini", "grok");
-        ByoPresets.All.Where(p => p.Kind == ProviderKind.Frontier).Should().OnlyContain(p => p.ApiKeyRequired);
+        ByoPresets.All.Where(p => p.Kind == ProviderKind.Cloud).Should().OnlyContain(p => p.ApiKeyRequired);
         ByoPresets.Find(" OpenAI ").Should().BeSameAs(ByoPresets.OpenAI);
     }
 
@@ -72,7 +72,7 @@ public class ByoPresetsTests
         var registered = services.BuildServiceProvider().GetRequiredService<IProviderRegistry>().GetOrdered();
 
         registered.Select(r => (r.Id, r.Kind)).Should().BeEquivalentTo(
-            [("a", ProviderKind.Frontier), ("b", ProviderKind.Frontier), ("c", ProviderKind.Lan), ("d", ProviderKind.Lan)]);
+            [("a", ProviderKind.Cloud), ("b", ProviderKind.Cloud), ("c", ProviderKind.Lan), ("d", ProviderKind.Lan)]);
     }
 
     [Fact]

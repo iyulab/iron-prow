@@ -1,6 +1,6 @@
 # iron-prow 채택 가이드 — 기존 `IChatClient` 소비자용
 
-이미 `Microsoft.Extensions.AI.IChatClient`로 LLM을 호출하고, provider 선택·retry/fallback·guardrail·length-bound를 **직접 배선**한 앱이 iron-prow 게이트웨이로 이관하는 방법을 설명한다. (Frontier/LAN 게이트웨이와 local-safety 진입점 API 자체는 [README](../README.md)를 본다.)
+이미 `Microsoft.Extensions.AI.IChatClient`로 LLM을 호출하고, provider 선택·retry/fallback·guardrail·length-bound를 **직접 배선**한 앱이 iron-prow 게이트웨이로 이관하는 방법을 설명한다. (Cloud/LAN 게이트웨이와 local-safety 진입점 API 자체는 [README](../README.md)를 본다.)
 
 핵심 원칙: **iron-prow 채택은 "scatter-gather 리팩토링"이 아니라 하나의 주입 지점(seam) 교체다** — 단, 그 교체가 성립하려면 provider/resilience/guardrail/length가 **먼저 그 seam 하나 뒤로 모여 있어야** 한다.
 

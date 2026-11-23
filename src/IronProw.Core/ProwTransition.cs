@@ -12,7 +12,8 @@ public enum ProwTransitionKind
     /// <summary>
     /// A provider was passed over for this call because it is cooling down after
     /// <see cref="ResilienceOptions.FailureThreshold"/> consecutive failures (demoted behind the healthy
-    /// providers; still tried when none of them succeeds).
+    /// providers; still tried when none of them succeeds), or because it serves no model for the tier the request named
+    /// (<see cref="ProwFailureReason.AliasNotServed"/>; it is not tried at all).
     /// </summary>
     Skipped
 }
@@ -65,4 +66,10 @@ public enum ProwFailureReason
     /// provider, so it is not retried there (see <see cref="DefaultErrorClassifier"/>).
     /// </summary>
     RequestNotRenderable = 1,
+
+    /// <summary>
+    /// The request named a tier (<see cref="ModelAliases.TierPrefix"/>) and no registered <see cref="IModelAliasResolver"/>
+    /// has a model for this candidate, so the candidate was passed over without a call.
+    /// </summary>
+    AliasNotServed = 2,
 }

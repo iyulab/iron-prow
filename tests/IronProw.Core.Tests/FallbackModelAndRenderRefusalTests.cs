@@ -66,7 +66,7 @@ public class FallbackModelAndRenderRefusalTests
         var first = new RecordingClient(Http(HttpStatusCode.BadRequest, "first refuses"));
         var second = new RecordingClient(null);
         var registry = new ProviderRegistry();
-        registry.Register(new("openai", ProviderKind.Frontier, 100, _ => first));
+        registry.Register(new("openai", ProviderKind.Cloud, 100, _ => first));
         registry.Register(new("gpustack", ProviderKind.Lan, 50, _ => second) { ServedModels = secondServes });
         return (first, second, registry);
     }
@@ -115,7 +115,7 @@ public class FallbackModelAndRenderRefusalTests
         var second = new RecordingClient(null);
         var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
         services.AddIronProw()
-            .AddProvider("openai", ProviderKind.Frontier, 100, _ => first)
+            .AddProvider("openai", ProviderKind.Cloud, 100, _ => first)
             .AddProvider("gpustack", ProviderKind.Lan, 50, _ => second)
             .ServeModels("gpustack", "qwen3-8b")
             .ServeModels("gpustack", "anthropic/claude-sonnet-5.5", "qwen3-8b")
@@ -149,7 +149,7 @@ public class FallbackModelAndRenderRefusalTests
         var first = new RecordingClient(Http(HttpStatusCode.BadRequest, "first refuses"));
         var second = new RecordingClient(Http(HttpStatusCode.BadRequest, "second refuses"));
         var registry = new ProviderRegistry();
-        registry.Register(new("openai", ProviderKind.Frontier, 100, _ => first));
+        registry.Register(new("openai", ProviderKind.Cloud, 100, _ => first));
         registry.Register(new("gpustack", ProviderKind.Lan, 50, _ => second));
         var seen = new List<ProwTransition>();
 
@@ -170,7 +170,7 @@ public class FallbackModelAndRenderRefusalTests
         var flaky = new RecordingClient(Http(HttpStatusCode.BadRequest, "first refuses"));
         var second = new RecordingClient(null);
         var registry = new ProviderRegistry();
-        registry.Register(new("openai", ProviderKind.Frontier, 100, _ => flaky));
+        registry.Register(new("openai", ProviderKind.Cloud, 100, _ => flaky));
         registry.Register(new("gpustack", ProviderKind.Lan, 50, _ => second));
         var seen = new List<ProwTransition>();
         var options = new IronProwOptions

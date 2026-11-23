@@ -127,8 +127,8 @@ public class HttpStatusClassificationTests
 
         var services = new ServiceCollection();
         services.AddIronProw()
-            .AddProvider("first", ProviderKind.Frontier, 10, _ => first)
-            .AddProvider("second", ProviderKind.Frontier, 5, _ => second)
+            .AddProvider("first", ProviderKind.Cloud, 10, _ => first)
+            .AddProvider("second", ProviderKind.Cloud, 5, _ => second)
             .Configure(o =>
             {
                 o.EnableFallback = true;

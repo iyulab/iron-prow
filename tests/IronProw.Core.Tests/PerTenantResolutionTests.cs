@@ -35,8 +35,8 @@ public class PerTenantResolutionTests
         services.AddIronProw()
             .AddTenantResolver((_, tenant) => tenant switch
             {
-                "A" => [new ProviderRegistration("a", ProviderKind.Frontier, 100, _ => provA)],
-                "B" => [new ProviderRegistration("b", ProviderKind.Frontier, 100, _ => provB)],
+                "A" => [new ProviderRegistration("a", ProviderKind.Cloud, 100, _ => provA)],
+                "B" => [new ProviderRegistration("b", ProviderKind.Cloud, 100, _ => provB)],
                 _ => []
             });
         var sp = services.BuildServiceProvider();
@@ -66,7 +66,7 @@ public class PerTenantResolutionTests
                 // secret in a scoped service; the resolver reads it synchronously. iron-prow must hand
                 // the *request scope's* provider here for that to work.
                 var secret = sp.GetRequiredService<TenantSecretHolder>().Secret;
-                return [new ProviderRegistration(tenant, ProviderKind.Frontier, 100,
+                return [new ProviderRegistration(tenant, ProviderKind.Cloud, 100,
                     _ => ProviderReturning(new ChatResponse(new ChatMessage(ChatRole.Assistant, secret))))];
             });
         var root = services.BuildServiceProvider();
@@ -144,7 +144,7 @@ public class PerTenantResolutionTests
         services.AddIronProw()
             .UseGuard(_ => new BlockingGuard())
             .AddTenantResolver((_, _) =>
-                [new ProviderRegistration("x", ProviderKind.Frontier, 100, _ => Substitute.For<IChatClient>())]);
+                [new ProviderRegistration("x", ProviderKind.Cloud, 100, _ => Substitute.For<IChatClient>())]);
         var sp = services.BuildServiceProvider();
 
         var client = sp.GetRequiredService<IIronProwFactory>().ForTenant("t");
@@ -178,7 +178,7 @@ public class PerTenantResolutionTests
     public void IIronProwFactory_is_not_registered_without_AddTenantResolver()
     {
         var services = new ServiceCollection();
-        services.AddIronProw().AddProvider("x", ProviderKind.Frontier, 100, _ => Substitute.For<IChatClient>());
+        services.AddIronProw().AddProvider("x", ProviderKind.Cloud, 100, _ => Substitute.For<IChatClient>());
         var sp = services.BuildServiceProvider();
 
         sp.GetService<IIronProwFactory>().Should().BeNull();
@@ -191,9 +191,9 @@ public class PerTenantResolutionTests
         var single = new ChatResponse(new ChatMessage(ChatRole.Assistant, "single"));
         var services = new ServiceCollection();
         services.AddIronProw()
-            .AddProvider("single", ProviderKind.Frontier, 100, _ => ProviderReturning(single))
+            .AddProvider("single", ProviderKind.Cloud, 100, _ => ProviderReturning(single))
             .AddTenantResolver((_, _) =>
-                [new ProviderRegistration("t", ProviderKind.Frontier, 100, _ => Substitute.For<IChatClient>())]);
+                [new ProviderRegistration("t", ProviderKind.Cloud, 100, _ => Substitute.For<IChatClient>())]);
         var sp = services.BuildServiceProvider();
 
         var resp = await sp.GetRequiredService<IChatClient>().GetResponseAsync([new(ChatRole.User, "hi")], cancellationToken: TestContext.Current.CancellationToken);

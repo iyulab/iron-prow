@@ -27,4 +27,11 @@ public sealed record ProviderRegistration(
     /// tenant resolver) or with <see cref="IronProwBuilder.ServeModels"/>. See <see cref="IronProwOptions.FallbackKeepsModelId"/>.
     /// </summary>
     public IReadOnlyCollection<string>? ServedModels { get; init; }
+
+    /// <summary>
+    /// The name this candidate's models are catalogued under (<c>Anthropic</c>, <c>OpenAI</c>), or null when it has none
+    /// (a LAN server, a local model). An <see cref="IModelAliasResolver"/> reads it to find the model this candidate
+    /// serves for a tier request. The provider adapters of this package family fill it for the vendors they register.
+    /// </summary>
+    public string? Catalog { get; init; }
 }

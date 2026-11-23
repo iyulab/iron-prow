@@ -25,7 +25,7 @@ dotnet add package IronProw.LMSupply   # local-provider safety adapter
 
 ## Quick Start
 
-### A. Frontier / LAN 게이트웨이
+### A. Cloud / LAN 게이트웨이
 
 IronHive 기반 frontier provider + FluxGuard guardrail을 등록한다.  
 DI 컨테이너가 표준 `IChatClient`를 resolve하며, 게이트웨이가 selection·retry·입출력 검사를 처리한다(스트리밍 출력 검사의 시점은 아래 «What the guard inspects» 참조).
@@ -66,7 +66,7 @@ catch (GuardException ex)   // 가드가 입력이나 출력을 막았다
 ```
 
 `IronProw.IronHive`는 다섯 가지 provider 어댑터와 BYO 프리셋 카탈로그(`ByoPresets`, 아래)를 제공한다:
-- `AddIronHiveOpenAI` · `AddIronHiveAnthropic` · `AddIronHiveGoogleAI` — frontier (`ProviderKind.Frontier`)
+- `AddIronHiveOpenAI` · `AddIronHiveAnthropic` · `AddIronHiveGoogleAI` — cloud (`ProviderKind.Cloud`)
 - `AddIronHiveGpuStack` — LAN GpuStack (`ProviderKind.Lan`, key-optional). `cfg => cfg.BaseUrl = "http://gpustack.lan:8080"` 형태로 endpoint 지정.
 - `AddIronHiveOpenAICompatible` — LAN generic OpenAI-호환(Ollama·LMStudio·vLLM·llama.cpp server, `ProviderKind.Lan`, key-optional). 표준 `/v1` API 표면을 노출하는 엔드포인트를 대상으로 하며 기본 endpoint는 Ollama의 `http://localhost:11434`. `cfg => cfg.BaseUrl = "http://localhost:1234"`(LMStudio)처럼 override.
 
@@ -240,7 +240,7 @@ sealed class DownloadPendingClassifier(IErrorClassifier inner) : IErrorClassifie
 
 ### Provider 선택 — `ProviderKind` 와 `IProviderSelector`
 
-기본 선택기(`DefaultProviderSelector`)는 **`priority` 만** 본다 — 높은 순서로 시도한다. 각 등록의 `ProviderKind`(`Frontier`·`Lan`·`Local`, 어댑터가 채운다)는 기본 선택기가 읽지 않는 **메타데이터**이고, 요청에 따라 순서를 바꾸고 싶은 소비자가 자기 `IProviderSelector` 에서 쓴다. `AddIronProw()` 뒤에 등록하면 기본 선택기를 대신한다. 선택기가 돌려준 순서에 건강 기억(cooldown 중인 provider 를 뒤로)이 적용된다.
+기본 선택기(`DefaultProviderSelector`)는 **`priority` 만** 본다 — 높은 순서로 시도한다. 각 등록의 `ProviderKind`(`Cloud`·`Lan`·`Local`, 어댑터가 채운다)는 기본 선택기가 읽지 않는 **메타데이터**이고, 요청에 따라 순서를 바꾸고 싶은 소비자가 자기 `IProviderSelector` 에서 쓴다. `AddIronProw()` 뒤에 등록하면 기본 선택기를 대신한다. 선택기가 돌려준 순서에 건강 기억(cooldown 중인 provider 를 뒤로)이 적용된다.
 
 ```csharp
 using IronProw.Core;
@@ -352,7 +352,7 @@ iron-prow는 두 시나리오를 독립적이면서도 조합 가능하게 커�
 
 | 갈래 | 진입점 | 책임 |
 |---|---|---|
-| **A. Frontier / LAN** | `AddIronHiveOpenAI` · `AddIronHiveAnthropic` · `AddIronHiveGoogleAI` · `AddIronHiveGpuStack` · `AddIronHiveOpenAICompatible` | provider 레지스트리, 우선순위 선택, retry, provider-level fallback, 전환 이벤트(`OnTransition`) |
+| **A. Cloud / LAN** | `AddIronHiveOpenAI` · `AddIronHiveAnthropic` · `AddIronHiveGoogleAI` · `AddIronHiveGpuStack` · `AddIronHiveOpenAICompatible` | provider 레지스트리, 우선순위 선택, retry, provider-level fallback, 전환 이벤트(`OnTransition`) |
 | **B. local-provider safety** | `AddLMSupplyLocal` | model-ID preflight, readiness gate, length-bounding, crash→fallback |
 
 두 갈래는 따로 쓸 수도, 한 게이트웨이 안에서 조합할 수도 있다.  

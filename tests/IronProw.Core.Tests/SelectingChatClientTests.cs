@@ -34,7 +34,7 @@ public class SelectingChatClientTests
             .Returns(Task.FromResult(ok));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => failing));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => failing));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => working));
 
         var result = await Build(registry).GetResponseAsync([new(ChatRole.User, "hi")], cancellationToken: TestContext.Current.CancellationToken);
@@ -64,7 +64,7 @@ public class SelectingChatClientTests
             .Returns(Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok"))));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => cancelling));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => cancelling));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => backup));
         var sut = new SelectingChatClient(Substitute.For<IServiceProvider>(), registry, new DefaultProviderSelector(),
             new AllowGuard(), new AlwaysFallbackClassifier(),
@@ -95,7 +95,7 @@ public class SelectingChatClientTests
             .Returns(Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "unreached"))));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => terminal));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => terminal));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => next));
 
         await Build(registry).Invoking(s => s.GetResponseAsync([new(ChatRole.User, "hi")]))
@@ -114,7 +114,7 @@ public class SelectingChatClientTests
             .Returns<Task<ChatResponse>>(_ => throw new InvalidOperationException("second-last"));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("a", ProviderKind.Frontier, 100, _ => first));
+        registry.Register(new("a", ProviderKind.Cloud, 100, _ => first));
         registry.Register(new("b", ProviderKind.Lan, 50, _ => second));
 
         (await Build(registry).Invoking(s => s.GetResponseAsync([new(ChatRole.User, "hi")]))
@@ -133,7 +133,7 @@ public class SelectingChatClientTests
 
         var registry = new ProviderRegistry();
         registry.Register(new("head", ProviderKind.Lan, 100, _ => head));
-        registry.Register(new("backup", ProviderKind.Frontier, 50, _ => backup));
+        registry.Register(new("backup", ProviderKind.Cloud, 50, _ => backup));
 
         var sut = new SelectingChatClient(Substitute.For<IServiceProvider>(), registry, new DefaultProviderSelector(),
             new AllowGuard(), new DefaultErrorClassifier(),
@@ -155,7 +155,7 @@ public class SelectingChatClientTests
             .Returns(Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok"))));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => failing));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => failing));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => backup));
 
         var sut = new SelectingChatClient(Substitute.For<IServiceProvider>(), registry, new DefaultProviderSelector(),
@@ -183,7 +183,7 @@ public class SelectingChatClientTests
             .Returns(Task.FromResult(ok));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => failing));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => failing));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => working));
 
         var events = new List<ProwTransition>();
@@ -217,7 +217,7 @@ public class SelectingChatClientTests
             .Returns<Task<ChatResponse>>(_ => throw new InvalidOperationException("second"));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("a", ProviderKind.Frontier, 100, _ => first));
+        registry.Register(new("a", ProviderKind.Cloud, 100, _ => first));
         registry.Register(new("b", ProviderKind.Lan, 50, _ => second));
 
         var events = new List<ProwTransition>();
@@ -247,7 +247,7 @@ public class SelectingChatClientTests
             .Returns(Task.FromResult(ok));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("head", ProviderKind.Frontier, 100, _ => flaky));
+        registry.Register(new("head", ProviderKind.Cloud, 100, _ => flaky));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => working));
 
         var events = new List<ProwTransition>();
@@ -278,7 +278,7 @@ public class SelectingChatClientTests
             .Returns(Task.FromResult(ok));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => failing));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => failing));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => working));
 
         var sut = BuildWith(registry, new IronProwOptions
@@ -303,7 +303,7 @@ public class SelectingChatClientTests
         var working = StreamClient(() => Yields("ok:fallback"));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => failing));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => failing));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => working));
 
         var text = await CollectAsync(Build(registry).GetStreamingResponseAsync([new(ChatRole.User, "hi")], cancellationToken: TestContext.Current.CancellationToken));
@@ -317,7 +317,7 @@ public class SelectingChatClientTests
         var next = StreamClient(() => Yields("unreached"));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => terminal));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => terminal));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => next));
 
         await Build(registry).Invoking(s => CollectAsync(s.GetStreamingResponseAsync([new(ChatRole.User, "hi")])))
@@ -332,7 +332,7 @@ public class SelectingChatClientTests
         var backup = StreamClient(() => Yields("unreached"));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => failing));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => failing));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => backup));
 
         var sut = new SelectingChatClient(Substitute.For<IServiceProvider>(), registry, new DefaultProviderSelector(),
@@ -352,7 +352,7 @@ public class SelectingChatClientTests
         var backup = StreamClient(() => Yields("unreached"));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => primary));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => primary));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => backup));
 
         await Build(registry).Invoking(s => CollectAsync(s.GetStreamingResponseAsync([new(ChatRole.User, "hi")])))
@@ -367,7 +367,7 @@ public class SelectingChatClientTests
         var working = StreamClient(() => Yields("ok"));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("primary", ProviderKind.Frontier, 100, _ => failing));
+        registry.Register(new("primary", ProviderKind.Cloud, 100, _ => failing));
         registry.Register(new("backup", ProviderKind.Lan, 50, _ => working));
 
         var events = new List<ProwTransition>();
@@ -395,7 +395,7 @@ public class SelectingChatClientTests
         var second = StreamClient(() => Throwing(new InvalidOperationException("second-last")));
 
         var registry = new ProviderRegistry();
-        registry.Register(new("a", ProviderKind.Frontier, 100, _ => first));
+        registry.Register(new("a", ProviderKind.Cloud, 100, _ => first));
         registry.Register(new("b", ProviderKind.Lan, 50, _ => second));
 
         (await Build(registry).Invoking(s => CollectAsync(s.GetStreamingResponseAsync([new(ChatRole.User, "hi")])))

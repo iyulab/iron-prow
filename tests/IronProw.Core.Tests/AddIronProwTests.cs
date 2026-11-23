@@ -19,7 +19,7 @@ public class AddIronProwTests
 
         var services = new ServiceCollection();
         services.AddIronProw()
-            .AddProvider("test", ProviderKind.Frontier, 100, _ => provider);
+            .AddProvider("test", ProviderKind.Cloud, 100, _ => provider);
         var sp = services.BuildServiceProvider();
 
         var client = sp.GetRequiredService<IChatClient>();
@@ -45,7 +45,7 @@ public class AddIronProwTests
 
         var services = new ServiceCollection();
         services.AddIronProw()
-            .AddProvider("test", ProviderKind.Frontier, 100, _ => inner)
+            .AddProvider("test", ProviderKind.Cloud, 100, _ => inner)
             .UseGuard(_ => new BlockingGuard());
         var sp = services.BuildServiceProvider();
 

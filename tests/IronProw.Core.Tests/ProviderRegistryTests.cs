@@ -7,7 +7,7 @@ namespace IronProw.Core.Tests;
 
 public class ProviderRegistryTests
 {
-    private static ProviderRegistration Reg(string id, int priority, ProviderKind kind = ProviderKind.Frontier)
+    private static ProviderRegistration Reg(string id, int priority, ProviderKind kind = ProviderKind.Cloud)
         => new(id, kind, priority, _ => Substitute.For<IChatClient>());
 
     [Fact]

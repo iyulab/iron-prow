@@ -18,12 +18,12 @@ public class IronHiveProviderExtensionsTests
         var builder = services.AddIronProw();
 
         // Concrete extension name/shape finalized in Step 1; this asserts a candidate is registered.
-        builder.AddProvider("ironhive-openai", ProviderKind.Frontier, 100,
+        builder.AddProvider("ironhive-openai", ProviderKind.Cloud, 100,
             _ => Substitute.For<IChatClient>());
 
         var sp = services.BuildServiceProvider();
         sp.GetRequiredService<IProviderRegistry>().GetOrdered()
-            .Should().ContainSingle(r => r.Id == "ironhive-openai" && r.Kind == ProviderKind.Frontier);
+            .Should().ContainSingle(r => r.Id == "ironhive-openai" && r.Kind == ProviderKind.Cloud);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class IronHiveProviderExtensionsTests
 
         var sp = services.BuildServiceProvider();
         sp.GetRequiredService<IProviderRegistry>().GetOrdered()
-            .Should().ContainSingle(r => r.Id == "openai-gpt4o" && r.Kind == ProviderKind.Frontier);
+            .Should().ContainSingle(r => r.Id == "openai-gpt4o" && r.Kind == ProviderKind.Cloud);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class IronHiveProviderExtensionsTests
 
         var sp = services.BuildServiceProvider();
         sp.GetRequiredService<IProviderRegistry>().GetOrdered()
-            .Should().ContainSingle(r => r.Id == "anthropic-claude" && r.Kind == ProviderKind.Frontier);
+            .Should().ContainSingle(r => r.Id == "anthropic-claude" && r.Kind == ProviderKind.Cloud);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public class IronHiveProviderExtensionsTests
 
         var sp = services.BuildServiceProvider();
         sp.GetRequiredService<IProviderRegistry>().GetOrdered()
-            .Should().ContainSingle(r => r.Id == "google-gemini" && r.Kind == ProviderKind.Frontier);
+            .Should().ContainSingle(r => r.Id == "google-gemini" && r.Kind == ProviderKind.Cloud);
     }
 
     [Fact]
