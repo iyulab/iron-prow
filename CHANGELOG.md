@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.22.0] - 2026-11-29
 
 ### Added
 - **`FluxGuardFlaggedAction` — what a FluxGuard `Flagged` result does.** `UseFluxGuard(flaggedAction: ...)` and the `FluxGuardGuard` constructor take `Allow` (default) or `Block`.
