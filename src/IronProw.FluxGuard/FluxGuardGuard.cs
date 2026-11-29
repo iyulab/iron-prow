@@ -11,9 +11,12 @@ namespace IronProw.FluxGuard;
 /// Verdict mapping:
 /// <list type="bullet">
 ///   <item><c>Blocked</c> → <see cref="GuardVerdict.Block(string)"/> using <c>BlockReason</c>.</item>
-///   <item><c>Flagged</c> or <c>NeedsEscalation</c> → blocked when <see cref="FluxGuardFailMode.Closed"/>
+///   <item><c>NeedsEscalation</c> (the guard could not decide) → blocked when <see cref="FluxGuardFailMode.Closed"/>
 ///     (default) using the first triggered guard's <c>Details</c>; allowed when
 ///     <see cref="FluxGuardFailMode.Open"/> (opt-in).</item>
+///   <item><c>Flagged</c> (FluxGuard's «attention needed but passed») → allowed by default, the verdict's
+///     <see cref="GuardVerdict.Reason"/> carrying the first triggered guard's <c>Details</c>; blocked when
+///     <see cref="FluxGuardFlaggedAction.Block"/> is chosen.</item>
 ///   <item>Unchecked input parts (<c>UncheckedParts</c> &gt; 0) → blocked when <see cref="FluxGuardFailMode.Closed"/>;
 ///     allowed when <see cref="FluxGuardFailMode.Open"/>.</item>
 ///   <item><c>Pass</c> → <see cref="GuardVerdict.Allow()"/>.</item>
@@ -24,20 +27,29 @@ public sealed class FluxGuardGuard : IGuard
 {
     private readonly global::FluxGuard.IFluxGuard _guard;
     private readonly FluxGuardFailMode _failMode;
+    private readonly FluxGuardFlaggedAction _flaggedAction;
 
     /// <summary>
     /// Initializes a new <see cref="FluxGuardGuard"/> wrapping the supplied <paramref name="guard"/>.
     /// </summary>
     /// <param name="guard">The underlying FluxGuard instance.</param>
     /// <param name="failMode">
-    /// How uncertain verdicts (Flagged / NeedsEscalation) are resolved. Defaults to
+    /// How uncertain verdicts (NeedsEscalation, and input parts that could not be read) are resolved. Defaults to
     /// <see cref="FluxGuardFailMode.Closed"/> (block — the safe default for a safe-inference gateway).
     /// </param>
-    public FluxGuardGuard(global::FluxGuard.IFluxGuard guard, FluxGuardFailMode failMode = FluxGuardFailMode.Closed)
+    /// <param name="flaggedAction">
+    /// What a <c>Flagged</c> result (passed by FluxGuard and reported) does. Defaults to
+    /// <see cref="FluxGuardFlaggedAction.Allow"/>.
+    /// </param>
+    public FluxGuardGuard(
+        global::FluxGuard.IFluxGuard guard,
+        FluxGuardFailMode failMode = FluxGuardFailMode.Closed,
+        FluxGuardFlaggedAction flaggedAction = FluxGuardFlaggedAction.Allow)
     {
         ArgumentNullException.ThrowIfNull(guard);
         _guard = guard;
         _failMode = failMode;
+        _flaggedAction = flaggedAction;
     }
 
     /// <inheritdoc />
@@ -80,6 +92,11 @@ public sealed class FluxGuardGuard : IGuard
         return ToVerdict(result);
     }
 
+    private static string FlagDetails(GuardResult result)
+        => result.TriggeredGuards.Count > 0
+            ? result.TriggeredGuards[0].Details ?? "Content flagged by FluxGuard"
+            : "Content flagged by FluxGuard";
+
     private GuardVerdict ToVerdict(GuardResult result)
     {
         // A definite block is a clear policy decision — it always blocks, independent of fail mode.
@@ -91,16 +108,18 @@ public sealed class FluxGuardGuard : IGuard
             return GuardVerdict.Block(
                 $"{result.UncheckedParts} input part(s) could not be checked (no text extractor read them); blocked in fail-closed mode");
 
-        // Flagged / NeedsEscalation are uncertain verdicts — the fail mode decides their resolution.
-        if (result.IsFlagged || result.NeedsEscalation)
+        // NeedsEscalation is an uncertain verdict — the fail mode decides its resolution.
+        if (result.NeedsEscalation)
         {
-            if (_failMode == FluxGuardFailMode.Open)
-                return GuardVerdict.Allow();
+            return _failMode == FluxGuardFailMode.Open ? GuardVerdict.Allow() : GuardVerdict.Block(FlagDetails(result));
+        }
 
-            var reason = result.TriggeredGuards.Count > 0
-                ? result.TriggeredGuards[0].Details ?? "Content flagged by FluxGuard"
-                : "Content flagged by FluxGuard";
-            return GuardVerdict.Block(reason);
+        // Flagged is FluxGuard's own «passed, and reported»: it is not resolved as a block unless that is chosen.
+        if (result.IsFlagged)
+        {
+            return _flaggedAction == FluxGuardFlaggedAction.Block
+                ? GuardVerdict.Block(FlagDetails(result))
+                : new GuardVerdict(true, FlagDetails(result));
         }
 
         return GuardVerdict.Allow();

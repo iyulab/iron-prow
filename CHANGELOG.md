@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Added
+- **`FluxGuardFlaggedAction` — what a FluxGuard `Flagged` result does.** `UseFluxGuard(flaggedAction: ...)` and the `FluxGuardGuard` constructor take `Allow` (default) or `Block`.
+
+### Changed
+- **Breaking by observation: a FluxGuard `Flagged` result passes by default instead of blocking.** FluxGuard defines `Flagged` as «attention needed but passed», but the adapter resolved it with the fail-closed mode, so with default settings `UseFluxGuard()` blocked any message, and any reply, that carried a phone-number, e-mail or business-registration-number shape (`GuardException`, «Minor PII detected»). Now `FluxGuardFailMode` governs only `NeedsEscalation` and input parts no extractor could read (`Closed` still blocks them), a `Flagged` verdict is allowed with the first triggered guard's details as its `Reason`, and a definite block still always blocks. **Migration**: to keep blocking flagged results, pass `flaggedAction: FluxGuardFlaggedAction.Block`. `FluxGuardFailMode.Open` no longer decides `Flagged`; combined with `Block` the explicit choice wins.
+
 ## [0.21.1] - 2026-11-26
 
 ### Dependencies

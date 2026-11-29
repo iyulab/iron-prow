@@ -54,13 +54,90 @@ public class FluxGuardGuardTests
                 [new TriggeredGuard { GuardName = "L1Jailbreak", Layer = "L1", Details = "jailbreak attempt" }],
                 0.0)));
 
-        FluxGuardGuard sut = new(fake);
+        FluxGuardGuard sut = new(fake, flaggedAction: FluxGuardFlaggedAction.Block);
         var verdict = await sut.InspectInputAsync(
             [new(ChatRole.User, "some content")],
             CancellationToken.None);
 
         verdict.Allowed.Should().BeFalse();
         verdict.Reason.Should().Be("jailbreak attempt");
+    }
+
+    [Fact]
+    public async Task By_default_a_flagged_result_passes_and_the_verdict_names_what_was_flagged()
+    {
+        // FluxGuard defines Flagged as «attention needed but passed»; the adapter must not turn it into a block.
+        var fake = Substitute.For<global::FluxGuard.IFluxGuard>();
+        fake.CheckInputAsync(Arg.Any<GuardContext>())
+            .Returns(Task.FromResult(GuardResult.Flag(
+                "req", 0.9, Severity.Low,
+                [new TriggeredGuard { GuardName = "L1PIIExposure", Layer = "L1", Details = "Minor PII detected: 2 instance(s)" }],
+                0.0)));
+
+        FluxGuardGuard sut = new(fake);
+        var verdict = await sut.InspectInputAsync([new(ChatRole.User, "some content")], CancellationToken.None);
+
+        verdict.Allowed.Should().BeTrue();
+        verdict.Reason.Should().Be("Minor PII detected: 2 instance(s)");
+    }
+
+    [Fact]
+    public async Task By_default_a_flagged_output_passes()
+    {
+        var fake = Substitute.For<global::FluxGuard.IFluxGuard>();
+        fake.CheckOutputAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(GuardResult.Flag(
+                "req", 0.9, Severity.Low,
+                [new TriggeredGuard { GuardName = "L1PIILeakage", Layer = "L1", Details = "Minor PII detected: 1 instance(s)" }],
+                0.0)));
+
+        FluxGuardGuard sut = new(fake);
+        var verdict = await sut.InspectOutputAsync(new ChatResponse(new ChatMessage(ChatRole.Assistant, "reply")), CancellationToken.None);
+
+        verdict.Allowed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Choosing_to_block_flagged_results_wins_over_an_open_fail_mode()
+    {
+        var fake = Substitute.For<global::FluxGuard.IFluxGuard>();
+        fake.CheckInputAsync(Arg.Any<GuardContext>())
+            .Returns(Task.FromResult(GuardResult.Flag(
+                "req", 0.8, Severity.High,
+                [new TriggeredGuard { GuardName = "L1Jailbreak", Layer = "L1", Details = "jailbreak attempt" }],
+                0.0)));
+
+        FluxGuardGuard sut = new(fake, FluxGuardFailMode.Open, FluxGuardFlaggedAction.Block);
+        var verdict = await sut.InspectInputAsync([new(ChatRole.User, "some content")], CancellationToken.None);
+
+        verdict.Allowed.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_business_sentence_with_a_phone_number_an_email_and_a_business_number_passes_with_the_default_guard()
+    {
+        // The real Standard-preset engine, no fakes: made-up values in the shapes of the reported case.
+        FluxGuardGuard sut = new(global::FluxGuard.FluxGuardBuilder.Create().ApplyStandardPreset().Build());
+
+        var verdict = await sut.InspectInputAsync(
+            [new(ChatRole.User, "거래처 담당자 연락처는 010-2345-6789, 메일은 someone@example.com, 사업자번호는 214-81-00000 입니다. 정리해 줘.")],
+            CancellationToken.None);
+
+        verdict.Allowed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task The_same_sentence_blocks_when_flagged_results_are_chosen_to_block()
+    {
+        // Positive control for the fact above: the sentence is really flagged by the engine, so it is the option that decides.
+        FluxGuardGuard sut = new(
+            global::FluxGuard.FluxGuardBuilder.Create().ApplyStandardPreset().Build(), flaggedAction: FluxGuardFlaggedAction.Block);
+
+        var verdict = await sut.InspectInputAsync(
+            [new(ChatRole.User, "거래처 담당자 연락처는 010-2345-6789, 메일은 someone@example.com, 사업자번호는 214-81-00000 입니다. 정리해 줘.")],
+            CancellationToken.None);
+
+        verdict.Allowed.Should().BeFalse();
     }
 
     [Fact]
@@ -84,7 +161,7 @@ public class FluxGuardGuardTests
     }
 
     [Fact]
-    public async Task InspectOutputAsync_blocks_flagged_output()
+    public async Task InspectOutputAsync_blocks_flagged_output_when_flagged_results_are_chosen_to_block()
     {
         var fake = Substitute.For<global::FluxGuard.IFluxGuard>();
         fake.CheckOutputAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -93,7 +170,7 @@ public class FluxGuardGuardTests
                 [new TriggeredGuard { GuardName = "L1Harmful", Layer = "L1", Details = "harmful output detected" }],
                 0.0)));
 
-        FluxGuardGuard sut = new(fake);
+        FluxGuardGuard sut = new(fake, flaggedAction: FluxGuardFlaggedAction.Block);
         var verdict = await sut.InspectOutputAsync(
             new ChatResponse(new ChatMessage(ChatRole.Assistant, "harmful content")),
             CancellationToken.None);

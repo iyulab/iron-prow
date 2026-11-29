@@ -65,7 +65,7 @@ host처럼 `UseChatClient(IChatClient)` 주입 seam을 노출하는 소비자는
 
 ## fail mode 결정
 
-`UseFluxGuard()`는 기본 **fail-closed**(불확실 verdict 차단). 가용성 우선 소비자는 `UseFluxGuard(failMode: FluxGuardFailMode.Open)`으로 opt-in(Flagged/NeedsEscalation 통과, 정의된 Block은 항상 차단). 자체 guard가 fail-open이었다면 이 차이를 의식적으로 선택한다.
+`UseFluxGuard()`는 기본 **fail-closed**(불확실 verdict — `NeedsEscalation`·읽지 못한 이미지 — 차단). 가용성 우선 소비자는 `UseFluxGuard(failMode: FluxGuardFailMode.Open)`으로 opt-in. `Flagged`(FluxGuard 가 통과시키고 보고한 것)는 기본으로 통과하고, 막으려면 `UseFluxGuard(flaggedAction: FluxGuardFlaggedAction.Block)`. 정의된 Block은 항상 차단. 자체 guard가 fail-open이었다면 이 차이를 의식적으로 선택한다.
 
 ## local-only 소비자
 
