@@ -225,7 +225,7 @@ public sealed class SelectingChatClient : IChatClient
     private ResilienceChatClient BuildAttempt(ProviderRegistration reg, int index, int total, string? modelId)
     {
         var raw = reg.ClientFactory(services);
-        var guarded = new GuardedChatClient(raw, guard);
+        var guarded = new GuardedChatClient(raw, guard, _options.GuardStreamingOutput);
         // Only allocate a retry reporter when a consumer is listening — keeps the no-hook path allocation-free.
         Action<int, Exception>? onRetry = _options.OnTransition is null
             ? null

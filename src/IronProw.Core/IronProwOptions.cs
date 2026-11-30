@@ -24,6 +24,14 @@ public sealed class IronProwOptions
     public bool FallbackKeepsModelId { get; set; }
 
     /// <summary>
+    /// When a streaming response reaches the consumer relative to the output guard's verdict. Default
+    /// <see cref="GuardedStreamingOutput.AfterDelivery"/>: chunks are delivered as they arrive and a blocked output raises
+    /// <see cref="GuardException"/> after them. <see cref="GuardedStreamingOutput.HoldUntilJudged"/> judges the whole output
+    /// before the first chunk is delivered. Has no effect without a guard or on non-streaming calls.
+    /// </summary>
+    public GuardedStreamingOutput GuardStreamingOutput { get; set; } = GuardedStreamingOutput.AfterDelivery;
+
+    /// <summary>
     /// Optional best-effort callback invoked on each gateway transition (retry / fallback / exhausted), so
     /// consumers can surface resilience feedback (e.g. UI chips). Default null = no reporting. The callback
     /// runs synchronously on the inference path and must be cheap; any exception it throws is swallowed so

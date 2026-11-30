@@ -64,6 +64,90 @@ public class GuardedChatClientTests
     }
 
     [Fact]
+    public async Task Held_streaming_a_blocked_output_reaches_the_consumer_in_no_chunk()
+    {
+        var guard = Guard(outputVerdict: GuardVerdict.Block("pii"));
+        var sut = new GuardedChatClient(new StreamingStub("my card is ", "4111 1111"), guard, GuardedStreamingOutput.HoldUntilJudged);
+
+        var seen = new List<string>();
+        var act = async () =>
+        {
+            await foreach (var u in sut.GetStreamingResponseAsync(Msgs(), cancellationToken: TestContext.Current.CancellationToken))
+                seen.Add(u.Text);
+        };
+
+        (await act.Should().ThrowAsync<GuardException>()).Which.Reason.Should().Be("pii");
+        seen.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Held_streaming_judges_the_whole_output_before_the_first_chunk_and_then_yields_every_chunk()
+    {
+        var guard = Guard(outputVerdict: GuardVerdict.Allow());
+        var sut = new GuardedChatClient(new StreamingStub("fine ", "text"), guard, GuardedStreamingOutput.HoldUntilJudged);
+
+        var seen = new List<string>();
+        await foreach (var u in sut.GetStreamingResponseAsync(Msgs(), cancellationToken: TestContext.Current.CancellationToken))
+        {
+            if (seen.Count == 0)
+            {
+                // The first chunk is in the consumer's hands: the verdict on the whole text must already exist.
+                await guard.Received(1).InspectOutputAsync(
+                    Arg.Is<ChatResponse>(r => r.Text == "fine text"), Arg.Any<CancellationToken>());
+            }
+            seen.Add(u.Text);
+        }
+
+        seen.Should().Equal("fine ", "text");
+    }
+
+    [Fact]
+    public async Task Held_streaming_still_stops_a_blocked_input_before_the_provider_is_called()
+    {
+        var guard = Substitute.For<IGuard>();
+        guard.InspectInputAsync(Arg.Any<IReadOnlyList<ChatMessage>>(), Arg.Any<CancellationToken>())
+            .Returns(new ValueTask<GuardVerdict>(GuardVerdict.Block("injection")));
+        var provider = new StreamingStub("never");
+        var sut = new GuardedChatClient(provider, guard, GuardedStreamingOutput.HoldUntilJudged);
+
+        var act = async () =>
+        {
+            await foreach (var _ in sut.GetStreamingResponseAsync(Msgs(), cancellationToken: TestContext.Current.CancellationToken)) { }
+        };
+
+        (await act.Should().ThrowAsync<GuardException>()).Which.Reason.Should().Be("injection");
+        provider.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task The_gateway_option_decides_whether_a_blocked_stream_is_held_back()
+    {
+        var registry = new ProviderRegistry();
+        registry.Register(new("stub", ProviderKind.Local, 0, _ => new StreamingStub("my card is ", "4111 1111")));
+
+        async Task<List<string>> Seen(GuardedStreamingOutput mode)
+        {
+            var options = new IronProwOptions { GuardStreamingOutput = mode };
+            var gateway = new SelectingChatClient(Substitute.For<IServiceProvider>(), registry, new DefaultProviderSelector(),
+                Guard(outputVerdict: GuardVerdict.Block("pii")), new DefaultErrorClassifier(), options);
+            var seen = new List<string>();
+            try
+            {
+                await foreach (var u in gateway.GetStreamingResponseAsync(Msgs(), cancellationToken: TestContext.Current.CancellationToken))
+                    seen.Add(u.Text);
+            }
+            catch (GuardException)
+            {
+            }
+
+            return seen;
+        }
+
+        (await Seen(GuardedStreamingOutput.AfterDelivery)).Should().Equal("my card is ", "4111 1111");
+        (await Seen(GuardedStreamingOutput.HoldUntilJudged)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Streaming_allowed_output_completes()
     {
         var guard = Guard(outputVerdict: GuardVerdict.Allow());
@@ -113,6 +197,8 @@ public class GuardedChatClientTests
 
     private sealed class StreamingStub(params string[] chunks) : IChatClient
     {
+        public int Calls { get; private set; }
+
         public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
             => throw new NotSupportedException("streaming only");
 
@@ -120,6 +206,7 @@ public class GuardedChatClientTests
             IEnumerable<ChatMessage> messages, ChatOptions? options = null,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
+            Calls++;
             foreach (var chunk in chunks)
             {
                 await Task.Yield();

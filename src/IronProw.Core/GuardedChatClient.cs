@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.AI;
 
 namespace IronProw.Core;
@@ -7,9 +8,12 @@ namespace IronProw.Core;
 /// call and the response after it. Streaming calls inspect the input before the call and the aggregated output when the
 /// stream ends — or when the consumer stops reading early, as <see cref="DegenerationStopChatClient"/> does — and then
 /// throw <see cref="GuardException"/> if it is blocked. Chunks already yielded stay yielded: the exception is the signal a
-/// streaming consumer acts on (discard or retract what it showed).
+/// streaming consumer acts on (discard or retract what it showed). With <see cref="GuardedStreamingOutput.HoldUntilJudged"/>
+/// the output is judged before the first chunk is yielded instead, so a blocked output reaches the consumer in no chunk.
 /// </summary>
-public sealed class GuardedChatClient(IChatClient inner, IGuard guard) : DelegatingChatClient(inner)
+public sealed class GuardedChatClient(
+    IChatClient inner, IGuard guard, GuardedStreamingOutput streamingOutput = GuardedStreamingOutput.AfterDelivery)
+    : DelegatingChatClient(inner)
 {
     private readonly IGuard _guard = guard ?? throw new ArgumentNullException(nameof(guard));
 
@@ -34,7 +38,34 @@ public sealed class GuardedChatClient(IChatClient inner, IGuard guard) : Delegat
     /// <inheritdoc />
     public override IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
-        => new GuardedStream(this, messages as IReadOnlyList<ChatMessage> ?? messages.ToList(), options, cancellationToken);
+    {
+        var list = messages as IReadOnlyList<ChatMessage> ?? messages.ToList();
+        return streamingOutput == GuardedStreamingOutput.HoldUntilJudged
+            ? HeldStream(list, options, cancellationToken)
+            : new GuardedStream(this, list, options, cancellationToken);
+    }
+
+    private async IAsyncEnumerable<ChatResponseUpdate> HeldStream(
+        IReadOnlyList<ChatMessage> messages, ChatOptions? options, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var input = await _guard.InspectInputAsync(messages, cancellationToken).ConfigureAwait(false);
+        if (!input.Allowed)
+            throw new GuardException(input.Reason ?? "input blocked");
+
+        var held = new List<ChatResponseUpdate>();
+        await foreach (var update in InnerStream(messages, options, cancellationToken).ConfigureAwait(false))
+            held.Add(update);
+
+        if (held.Count > 0)
+        {
+            var output = await _guard.InspectOutputAsync(held.ToChatResponse(), cancellationToken).ConfigureAwait(false);
+            if (!output.Allowed)
+                throw new GuardException(output.Reason ?? "output blocked");
+        }
+
+        foreach (var update in held)
+            yield return update;
+    }
 
     private IAsyncEnumerable<ChatResponseUpdate> InnerStream(
         IReadOnlyList<ChatMessage> messages, ChatOptions? options, CancellationToken cancellationToken)
