@@ -5,6 +5,7 @@ using IronHive.Providers.OpenAI;
 using IronHive.Providers.OpenAI.Compatible;
 using IronHive.Providers.OpenAI.Compatible.GpuStack;
 using IronProw.Core;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -35,7 +36,7 @@ public static class IronHiveProviderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Frontier, priority, _ =>
+        return builder.AddProvider(id, ProviderKind.Frontier, priority, BuiltOnce(() =>
         {
             // Preserve the deployed wire protocol: this adapter has always spoken Chat Completions
             // (0.2.1 on ironhive 0.7.9; 0.2.2 pinned OpenAIApiSurface.ChatCompletions on 0.8.2).
@@ -48,7 +49,7 @@ public static class IronHiveProviderExtensions
             configure(config);
             var generator = new global::IronHive.Providers.OpenAI.Compatible.ChatCompletion.ChatCompletionMessageGenerator(config);
             return new ChatClientAdapter(generator, modelId, "openai");
-        });
+        }));
     }
 
     /// <summary>
@@ -71,13 +72,13 @@ public static class IronHiveProviderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Frontier, priority, _ =>
+        return builder.AddProvider(id, ProviderKind.Frontier, priority, BuiltOnce(() =>
         {
             var config = new AnthropicConfig();
             configure(config);
             var generator = new AnthropicMessageGenerator(config);
             return new ChatClientAdapter(generator, modelId, "anthropic");
-        });
+        }));
     }
 
     /// <summary>
@@ -100,13 +101,13 @@ public static class IronHiveProviderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Frontier, priority, _ =>
+        return builder.AddProvider(id, ProviderKind.Frontier, priority, BuiltOnce(() =>
         {
             var config = new GoogleAIConfig();
             configure(config);
             var generator = new GoogleAIMessageGenerator(config);
             return new ChatClientAdapter(generator, modelId, "googleai");
-        });
+        }));
     }
 
     /// <summary>
@@ -131,7 +132,7 @@ public static class IronHiveProviderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Lan, priority, _ =>
+        return builder.AddProvider(id, ProviderKind.Lan, priority, BuiltOnce(() =>
         {
             var config = new GpuStackConfig();
             configure(config);
@@ -140,7 +141,7 @@ public static class IronHiveProviderExtensions
             // converted config.
             var generator = new OpenAICompatibleMessageGenerator(config.ToOpenAICompatible());
             return new ChatClientAdapter(generator, modelId, "gpustack");
-        });
+        }));
     }
 
     /// <summary>
@@ -166,12 +167,33 @@ public static class IronHiveProviderExtensions
         ArgumentNullException.ThrowIfNull(configure);
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Lan, priority, _ =>
+        return builder.AddProvider(id, ProviderKind.Lan, priority, BuiltOnce(() =>
         {
             var config = new OpenAICompatibleConfig();
             configure(config);
             var generator = new OpenAICompatibleMessageGenerator(config);
             return new ChatClientAdapter(generator, modelId, "openai-compatible");
-        });
+        }));
+    }
+
+    /// <summary>
+    /// A registration's client factory that builds its provider client once and hands the same one to every attempt.
+    /// The gateway asks the factory for a client on each attempt and never disposes it, so a factory that built a
+    /// generator (and the <c>HttpClient</c> it owns) per call opened a new connection per call. Nothing is lost by
+    /// reusing it: the API key is read from the config's <c>ApiKeyResolver</c> on every request, and the OpenAI-compatible
+    /// and GPUStack generators re-read their <c>BaseUrlResolver</c> and <c>ApiKeyResolver</c> per request and swap their
+    /// inner client when the answer changes. A failed build is not kept: the next attempt builds again.
+    /// </summary>
+    private static Func<IServiceProvider, IChatClient> BuiltOnce(Func<IChatClient> build)
+    {
+        IChatClient? kept = null;
+        var gate = new object();
+        return _ =>
+        {
+            lock (gate)
+            {
+                return kept ??= build();
+            }
+        };
     }
 }

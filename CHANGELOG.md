@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking by observation: a provider added with `AddIronHiveOpenAI` / `AddIronHiveAnthropic` / `AddIronHiveGoogleAI` / `AddIronHiveGpuStack` / `AddIronHiveOpenAICompatible` builds its client once and keeps its connection between calls.** The gateway asks a registration's factory for a client on every attempt and never disposes it, so each call built a new generator with its own `HttpClient` and opened a new connection - on a server behind a tunnel, a new TLS handshake for every model call. The registration now builds the client on its first attempt and reuses it (a failed build is not kept). **Migration**: the `configure` callback now runs once, not per call - a value read inside it (an API key fetched from a store, say) is read once. Set `ApiKeyResolver` for a key that changes; it is read on every request, and `BaseUrlResolver` on the OpenAI-compatible and GPUStack registrations is re-read per request as well.
+
 ## [0.23.0] - 2026-11-30
 
 ### Added
