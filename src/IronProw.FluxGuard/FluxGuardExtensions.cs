@@ -19,15 +19,20 @@ public static class FluxGuardExtensions
     /// What a <c>Flagged</c> result (passed by FluxGuard and reported) does. Defaults to
     /// <see cref="FluxGuardFlaggedAction.Allow"/>; <see cref="FluxGuardFlaggedAction.Block"/> keeps the stricter gate.
     /// </param>
+    /// <param name="inputScope">
+    /// Which request messages are judged as the input. Defaults to <see cref="FluxGuardInputScope.AllMessages"/>;
+    /// <see cref="FluxGuardInputScope.ExceptSystemMessages"/> leaves out the system role.
+    /// </param>
     public static IronProwBuilder UseFluxGuard(
         this IronProwBuilder builder,
         global::FluxGuard.IFluxGuard guard,
         FluxGuardFailMode failMode = FluxGuardFailMode.Closed,
-        FluxGuardFlaggedAction flaggedAction = FluxGuardFlaggedAction.Allow)
+        FluxGuardFlaggedAction flaggedAction = FluxGuardFlaggedAction.Allow,
+        FluxGuardInputScope inputScope = FluxGuardInputScope.AllMessages)
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(guard);
-        return builder.UseGuard(_ => new FluxGuardGuard(guard, failMode, flaggedAction));
+        return builder.UseGuard(_ => new FluxGuardGuard(guard, failMode, flaggedAction, inputScope));
     }
 
     /// <summary>
@@ -44,16 +49,21 @@ public static class FluxGuardExtensions
     /// What a <c>Flagged</c> result (passed by FluxGuard and reported) does. Defaults to
     /// <see cref="FluxGuardFlaggedAction.Allow"/>; <see cref="FluxGuardFlaggedAction.Block"/> keeps the stricter gate.
     /// </param>
+    /// <param name="inputScope">
+    /// Which request messages are judged as the input. Defaults to <see cref="FluxGuardInputScope.AllMessages"/>;
+    /// <see cref="FluxGuardInputScope.ExceptSystemMessages"/> leaves out the system role.
+    /// </param>
     public static IronProwBuilder UseFluxGuard(
         this IronProwBuilder builder,
         Action<global::FluxGuard.FluxGuardBuilder>? configure = null,
         FluxGuardFailMode failMode = FluxGuardFailMode.Closed,
-        FluxGuardFlaggedAction flaggedAction = FluxGuardFlaggedAction.Allow)
+        FluxGuardFlaggedAction flaggedAction = FluxGuardFlaggedAction.Allow,
+        FluxGuardInputScope inputScope = FluxGuardInputScope.AllMessages)
     {
         ArgumentNullException.ThrowIfNull(builder);
         var fluxGuardBuilder = global::FluxGuard.FluxGuardBuilder.Create().ApplyStandardPreset();
         configure?.Invoke(fluxGuardBuilder);
         var guard = fluxGuardBuilder.Build();
-        return builder.UseGuard(_ => new FluxGuardGuard(guard, failMode, flaggedAction));
+        return builder.UseGuard(_ => new FluxGuardGuard(guard, failMode, flaggedAction, inputScope));
     }
 }

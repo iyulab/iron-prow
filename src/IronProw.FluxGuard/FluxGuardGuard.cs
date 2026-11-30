@@ -28,6 +28,7 @@ public sealed class FluxGuardGuard : IGuard
     private readonly global::FluxGuard.IFluxGuard _guard;
     private readonly FluxGuardFailMode _failMode;
     private readonly FluxGuardFlaggedAction _flaggedAction;
+    private readonly FluxGuardInputScope _inputScope;
 
     /// <summary>
     /// Initializes a new <see cref="FluxGuardGuard"/> wrapping the supplied <paramref name="guard"/>.
@@ -41,20 +42,28 @@ public sealed class FluxGuardGuard : IGuard
     /// What a <c>Flagged</c> result (passed by FluxGuard and reported) does. Defaults to
     /// <see cref="FluxGuardFlaggedAction.Allow"/>.
     /// </param>
+    /// <param name="inputScope">
+    /// Which request messages are judged as the input. Defaults to <see cref="FluxGuardInputScope.AllMessages"/>;
+    /// <see cref="FluxGuardInputScope.ExceptSystemMessages"/> leaves out the system role.
+    /// </param>
     public FluxGuardGuard(
         global::FluxGuard.IFluxGuard guard,
         FluxGuardFailMode failMode = FluxGuardFailMode.Closed,
-        FluxGuardFlaggedAction flaggedAction = FluxGuardFlaggedAction.Allow)
+        FluxGuardFlaggedAction flaggedAction = FluxGuardFlaggedAction.Allow,
+        FluxGuardInputScope inputScope = FluxGuardInputScope.AllMessages)
     {
         ArgumentNullException.ThrowIfNull(guard);
         _guard = guard;
         _failMode = failMode;
         _flaggedAction = flaggedAction;
+        _inputScope = inputScope;
     }
 
     /// <inheritdoc />
     /// <remarks>
-    /// The text of every request message is judged together with the inline non-text contents of every message
+    /// The text of every request message is judged — the system role included unless
+    /// <see cref="FluxGuardInputScope.ExceptSystemMessages"/> is chosen — together with the inline non-text contents of
+    /// those messages
     /// (<see cref="DataContent"/> — an attached image) as <see cref="GuardContext.Parts"/>: FluxGuard reads a part through
     /// the <c>IInputPartTextExtractor</c> registered on the guard (OCR, or a transcribe-only vision call), so an
     /// instruction written inside an image is judged like the same words typed. A part referenced by URI only
@@ -64,8 +73,11 @@ public sealed class FluxGuardGuard : IGuard
     /// </remarks>
     public async ValueTask<GuardVerdict> InspectInputAsync(IReadOnlyList<ChatMessage> messages, CancellationToken ct)
     {
-        var text = string.Join("\n", messages.Select(m => m.Text ?? string.Empty));
-        var parts = messages
+        var judged = _inputScope == FluxGuardInputScope.ExceptSystemMessages
+            ? messages.Where(m => m.Role != ChatRole.System).ToList()
+            : messages;
+        var text = string.Join("\n", judged.Select(m => m.Text ?? string.Empty));
+        var parts = judged
             .SelectMany(m => m.Contents.OfType<DataContent>())
             .Where(d => !d.Data.IsEmpty)
             .Select(d => new GuardInputPart(d.MediaType, d.Data))
