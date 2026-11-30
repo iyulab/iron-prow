@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.23.0] - 2026-11-30
 
 ### Added
 - **`FluxGuardInputScope` — which request messages `UseFluxGuard` judges as the input.** `FluxGuardInputScope.ExceptSystemMessages` leaves messages with the system role (their text and their attached data) out of the input judgement; the default `AllMessages` is unchanged. Use it when the system prompt is written by the application alone: a long prompt that holds a schema, a code table or examples can look like an encoded payload to the input rules and block every request. Nothing judges what is placed in a system message when this is chosen, so text that arrives from outside (retrieved documents, tool output) must not go there. `UseFluxGuard(inputScope: ...)` and the `FluxGuardGuard` constructor take it.
