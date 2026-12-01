@@ -4,13 +4,14 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.24.0] - 2026-12-02
 
 ### Fixed
 - **Breaking by observation: a provider added with `AddIronHiveOpenAI` / `AddIronHiveAnthropic` / `AddIronHiveGoogleAI` / `AddIronHiveGpuStack` / `AddIronHiveOpenAICompatible` builds its client once and keeps its connection between calls.** The gateway asks a registration's factory for a client on every attempt and never disposes it, so each call built a new generator with its own `HttpClient` and opened a new connection - on a server behind a tunnel, a new TLS handshake for every model call. The registration now builds the client on its first attempt and reuses it (a failed build is not kept). **Migration**: the `configure` callback now runs once, not per call - a value read inside it (an API key fetched from a store, say) is read once. Set `ApiKeyResolver` for a key that changes; it is read on every request, and `BaseUrlResolver` on the OpenAI-compatible and GPUStack registrations is re-read per request as well.
 
 ### Dependencies
 - **Breaking: the `Microsoft.Extensions.*` 11 line.** Re-pinned `Microsoft.Extensions.AI.Abstractions` 10.11.0 -> 11.0.0, `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Logging.Abstractions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Options` 10.0.14 -> 11.0.0. The packages keep their `net10.0` target; on a .NET 10 runtime an app now loads the 11.0 builds of `System.Text.Json`, `System.Diagnostics.DiagnosticSource` and the other packages these depend on, app-local over the runtime's own. Migration: a consumer that pins any of these at 10.x directly gets NU1605 on restore - move those pins to 11.0.0 in the same change.
+- Re-pinned sibling package(s) `FluxGuard` 0.27.0 -> 0.28.0, `IronHive.Extensions.AI` 0.80.0 -> 0.81.0, `IronHive.Providers.Anthropic` 0.80.0 -> 0.81.0, `IronHive.Providers.GoogleAI` 0.80.0 -> 0.81.0, `IronHive.Providers.OpenAI` 0.80.0 -> 0.81.0, `IronHive.Providers.OpenAI.Compatible` 0.80.0 -> 0.81.0, `LMSupply.Generator` 0.143.0 -> 0.144.0.
 
 ## [0.23.0] - 2026-11-30
 
