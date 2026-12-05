@@ -16,6 +16,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ### Dependencies
 - New pin `TokenMeter` 0.18.0 for `IronProw.TokenMeter` (the release that adds capability tiers).
+- Re-pinned sibling package(s) `IronHive.Extensions.AI` 0.81.0 -> 0.82.0, `IronHive.Providers.Anthropic` 0.81.0 -> 0.82.0, `IronHive.Providers.GoogleAI` 0.81.0 -> 0.82.0, `IronHive.Providers.OpenAI` 0.81.0 -> 0.82.0, `IronHive.Providers.OpenAI.Compatible` 0.81.0 -> 0.82.0.
 
 ## [0.24.0] - 2026-12-02
 
