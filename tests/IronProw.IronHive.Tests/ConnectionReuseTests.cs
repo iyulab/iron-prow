@@ -95,7 +95,7 @@ public sealed class ConnectionReuseTests
     }
 
     /// <summary>An HTTP/1.1 keep-alive server that answers every POST with a one-word chat completion and counts connections.</summary>
-    private sealed class CountingServer : IAsyncDisposable
+    internal sealed class CountingServer : IAsyncDisposable
     {
         private const string Completion =
             """{"id":"c","object":"chat.completion","created":0,"model":"m","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}""";

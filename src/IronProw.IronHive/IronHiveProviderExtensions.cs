@@ -1,11 +1,9 @@
-using IronHive.Extensions.AI;
 using IronHive.Providers.Anthropic;
 using IronHive.Providers.GoogleAI;
 using IronHive.Providers.OpenAI;
 using IronHive.Providers.OpenAI.Compatible;
 using IronHive.Providers.OpenAI.Compatible.GpuStack;
 using IronProw.Core;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -14,8 +12,28 @@ namespace IronProw.IronHive;
 /// <summary>
 /// Extension methods that register ironhive providers as iron-prow gateway candidates.
 /// </summary>
+/// <remarks>
+/// Each <c>AddIronHive*</c> method adds the registration the matching <see cref="IronHiveRegistrations"/> factory
+/// builds, and the failure reader (<see cref="AddIronHiveFailureReader"/>). A registration decided after start - a key
+/// a tenant enters in a settings screen - is built with the factory and returned from a tenant resolver instead.
+/// </remarks>
 public static class IronHiveProviderExtensions
 {
+    /// <summary>
+    /// Registers the reader that lets the gateway classify an ironhive provider's HTTP refusals. The
+    /// <c>AddIronHive*</c> methods call it; call it yourself when every registration comes from
+    /// <see cref="IronHiveRegistrations"/> through a tenant resolver. Calling it again is harmless.
+    /// </summary>
+    /// <param name="builder">The iron-prow builder.</param>
+    /// <returns>The same builder for fluent chaining.</returns>
+    public static IronProwBuilder AddIronHiveFailureReader(this IronProwBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
+        return builder;
+    }
+
     /// <summary>
     /// Registers an ironhive OpenAI provider as a <see cref="ProviderKind.Cloud"/> candidate.
     /// </summary>
@@ -33,23 +51,7 @@ public static class IronHiveProviderExtensions
         Action<OpenAIConfig> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Cloud, priority, BuiltOnce(() =>
-        {
-            // Preserve the deployed wire protocol: this adapter has always spoken Chat Completions
-            // (0.2.1 on ironhive 0.7.9; 0.2.2 pinned OpenAIApiSurface.ChatCompletions on 0.8.2).
-            // ironhive >= 0.8.3 reverted the API-surface switch to dedicated generators per package —
-            // OpenAIMessageGenerator is now Responses-only, and Chat Completions lives in
-            // Compatible.ChatCompletion — so a naive rebuild against OpenAIMessageGenerator would
-            // silently flip this gateway's wire protocol. A first-party Responses registration can be
-            // added as a separate extension when a consumer demands it.
-            var config = new OpenAIConfig();
-            configure(config);
-            var generator = new global::IronHive.Providers.OpenAI.Compatible.ChatCompletion.ChatCompletionMessageGenerator(config);
-            return new ChatClientAdapter(generator, modelId, "openai");
-        }), catalog: "OpenAI");
+        return builder.AddIronHiveRegistration(IronHiveRegistrations.OpenAI(id, priority, modelId, configure));
     }
 
     /// <summary>
@@ -69,16 +71,7 @@ public static class IronHiveProviderExtensions
         Action<AnthropicConfig> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Cloud, priority, BuiltOnce(() =>
-        {
-            var config = new AnthropicConfig();
-            configure(config);
-            var generator = new AnthropicMessageGenerator(config);
-            return new ChatClientAdapter(generator, modelId, "anthropic");
-        }), catalog: "Anthropic");
+        return builder.AddIronHiveRegistration(IronHiveRegistrations.Anthropic(id, priority, modelId, configure));
     }
 
     /// <summary>
@@ -98,16 +91,7 @@ public static class IronHiveProviderExtensions
         Action<GoogleAIConfig> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Cloud, priority, BuiltOnce(() =>
-        {
-            var config = new GoogleAIConfig();
-            configure(config);
-            var generator = new GoogleAIMessageGenerator(config);
-            return new ChatClientAdapter(generator, modelId, "googleai");
-        }), catalog: "Google");
+        return builder.AddIronHiveRegistration(IronHiveRegistrations.GoogleAI(id, priority, modelId, configure));
     }
 
     /// <summary>
@@ -129,19 +113,7 @@ public static class IronHiveProviderExtensions
         Action<GpuStackConfig> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Lan, priority, BuiltOnce(() =>
-        {
-            var config = new GpuStackConfig();
-            configure(config);
-            // IronHive 0.23.0 folded GpuStackMessageGenerator into OpenAICompatibleMessageGenerator;
-            // the GPUStack specifics (its API path, resolvers, connect timeout) travel in the
-            // converted config.
-            var generator = new OpenAICompatibleMessageGenerator(config.ToOpenAICompatible());
-            return new ChatClientAdapter(generator, modelId, "gpustack");
-        }));
+        return builder.AddIronHiveRegistration(IronHiveRegistrations.GpuStack(id, priority, modelId, configure));
     }
 
     /// <summary>
@@ -164,36 +136,11 @@ public static class IronHiveProviderExtensions
         Action<OpenAICompatibleConfig> configure)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(configure);
-
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, ProviderKind.Lan, priority, BuiltOnce(() =>
-        {
-            var config = new OpenAICompatibleConfig();
-            configure(config);
-            var generator = new OpenAICompatibleMessageGenerator(config);
-            return new ChatClientAdapter(generator, modelId, "openai-compatible");
-        }));
+        return builder.AddIronHiveRegistration(IronHiveRegistrations.OpenAICompatible(id, priority, modelId, configure));
     }
 
-    /// <summary>
-    /// A registration's client factory that builds its provider client once and hands the same one to every attempt.
-    /// The gateway asks the factory for a client on each attempt and never disposes it, so a factory that built a
-    /// generator (and the <c>HttpClient</c> it owns) per call opened a new connection per call. Nothing is lost by
-    /// reusing it: the API key is read from the config's <c>ApiKeyResolver</c> on every request, and the OpenAI-compatible
-    /// and GPUStack generators re-read their <c>BaseUrlResolver</c> and <c>ApiKeyResolver</c> per request and swap their
-    /// inner client when the answer changes. A failed build is not kept: the next attempt builds again.
-    /// </summary>
-    private static Func<IServiceProvider, IChatClient> BuiltOnce(Func<IChatClient> build)
-    {
-        IChatClient? kept = null;
-        var gate = new object();
-        return _ =>
-        {
-            lock (gate)
-            {
-                return kept ??= build();
-            }
-        };
-    }
+    /// <summary>Adds a registration built by <see cref="IronHiveRegistrations"/> (and the failure reader) to the builder.</summary>
+    internal static IronProwBuilder AddIronHiveRegistration(this IronProwBuilder builder, ProviderRegistration registration) =>
+        builder.AddIronHiveFailureReader()
+            .AddProvider(registration.Id, registration.Kind, registration.Priority, registration.ClientFactory, registration.Catalog);
 }

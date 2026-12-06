@@ -253,16 +253,34 @@ public static class ByoPresets
     public static IronProwBuilder AddIronHiveByo(this IronProwBuilder builder, string id, int priority, string modelId, ByoEndpoint endpoint)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        return builder.AddIronHiveRegistration(Registration(id, priority, modelId, endpoint));
+    }
+
+    /// <summary>
+    /// The registration <see cref="AddIronHiveByo"/> adds for <paramref name="endpoint"/>, for a caller that learns the
+    /// endpoint after start: a tenant resolver (<see cref="IronProwBuilder.AddTenantResolver"/>) returns it among the
+    /// registrations of the workspace whose key the user entered in a settings screen. The client is the one
+    /// <see cref="AddIronHiveByo"/> and <see cref="ProbeChatAsync(ByoEndpoint, string, TimeSpan?, CancellationToken)"/>
+    /// use, with the key, address and headers the user entered.
+    /// </summary>
+    /// <remarks>
+    /// The registration builds its client on first use and keeps it, so return the same registration for as long as the
+    /// entered endpoint stays the same and a new one when the user changes it. Register the failure reader once with
+    /// <see cref="IronHiveProviderExtensions.AddIronHiveFailureReader"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The endpoint fails <see cref="Validate"/>.</exception>
+    public static ProviderRegistration Registration(string id, int priority, string modelId, ByoEndpoint endpoint)
+    {
         var preset = Require(endpoint);
         var entered = Entered.Of(endpoint);
 
         return preset.Wire switch
         {
-            ByoWire.OpenAI => builder.AddIronHiveOpenAI(id, priority, modelId, c => ConfigureOpenAI(c, entered)),
-            ByoWire.Anthropic => builder.AddIronHiveAnthropic(id, priority, modelId, c => ConfigureAnthropic(c, entered)),
-            ByoWire.GoogleAI => builder.AddIronHiveGoogleAI(id, priority, modelId, c => ConfigureGoogleAI(c, entered)),
-            ByoWire.GpuStack => builder.AddIronHiveGpuStack(id, priority, modelId, c => ConfigureGpuStack(c, entered)),
-            _ => AddCompatible(builder, preset, id, priority, modelId, entered),
+            ByoWire.OpenAI => IronHiveRegistrations.OpenAI(id, priority, modelId, c => ConfigureOpenAI(c, entered)),
+            ByoWire.Anthropic => IronHiveRegistrations.Anthropic(id, priority, modelId, c => ConfigureAnthropic(c, entered)),
+            ByoWire.GoogleAI => IronHiveRegistrations.GoogleAI(id, priority, modelId, c => ConfigureGoogleAI(c, entered)),
+            ByoWire.GpuStack => IronHiveRegistrations.GpuStack(id, priority, modelId, c => ConfigureGpuStack(c, entered)),
+            _ => CompatibleRegistration(preset, id, priority, modelId, entered),
         };
     }
 
@@ -606,12 +624,12 @@ public static class ByoPresets
         ApiKeyPlacement = entered.Placement,
     };
 
-    private static IronProwBuilder AddCompatible(
-        IronProwBuilder builder, ByoPreset preset, string id, int priority, string modelId, Entered entered)
+    private static ProviderRegistration CompatibleRegistration(
+        ByoPreset preset, string id, int priority, string modelId, Entered entered)
     {
         if (preset.Kind == ProviderKind.Lan)
         {
-            return builder.AddIronHiveOpenAICompatible(id, priority, modelId, c =>
+            return IronHiveRegistrations.OpenAICompatible(id, priority, modelId, c =>
             {
                 c.BaseUrl = entered.BaseUrl ?? preset.DefaultBaseUrl;
                 c.ApiKey = entered.ApiKey;
@@ -621,12 +639,11 @@ public static class ByoPresets
         }
 
         // A frontier service over the OpenAI-compatible surface (Grok): same client, placed as a frontier candidate.
-        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHttpFailureReader, IronHiveHttpFailureReader>());
-        return builder.AddProvider(id, preset.Kind, priority, _ =>
+        return new ProviderRegistration(id, preset.Kind, priority, _ =>
         {
             var generator = new OpenAICompatibleMessageGenerator(CompatibleConfig(preset, entered));
             return new global::IronHive.Extensions.AI.ChatClientAdapter(generator, modelId, preset.Id);
-        }, catalog: preset.Catalog);
+        }) { Catalog = preset.Catalog };
     }
 
     // A status lets the app tell a bad key (401/403) from a wrong address (404). Every IronHive model finder reports a

@@ -340,7 +340,17 @@ sealed class ProviderService
 - `ForTenant(tenant)`은 해당 테넌트의 provider 집합으로 `SelectingChatClient`를 재조립한다 — selector/guard/classifier/options는 공유(재사용), **registry만 per-tenant**. tenant 키는 iron-prow에 opaque(resolver가 해석).
 - `IIronProwFactory`는 **scoped**로 등록되므로 **요청 스코프에서 resolve**해야 resolver·provider factory가 요청 범위 서비스(예: 복호화된 워크스페이스 secret)를 본다.
 - **async는 상류에서**: resolver와 `ProviderRegistration.ClientFactory`는 모두 sync다. 워크스페이스 secret의 async DB 로드·복호화는 consumer의 요청 미들웨어에서 수행해 scoped 서비스에 stash하고, resolver는 그것을 sync로 읽는다. (요청당 async 로드가 필수라면 향후 `ForTenantAsync` 오버로드가 순수 additive로 추가될 수 있다.)
-- 반환된 client는 매 요청 build(연결 없음·저비용)다. consumer가 provider factory에서 `HttpClient` 등 disposable을 쥐면 수명은 consumer 책임이다.
+- 반환된 client는 매 요청 build다. **ironhive provider 의 등록은 `IronHiveRegistrations` 팩토리로 만든다**(`OpenAI` · `Anthropic` · `GoogleAI` · `GpuStack` · `OpenAICompatible`, BYO 프리셋은 `ByoPresets.Registration(id, priority, modelId, endpoint)`) — `AddIronHive*` 확장이 시작 시 더하는 것과 같은 `ProviderRegistration`(같은 id · kind · catalog · 클라이언트)이다. 등록은 첫 사용 때 provider 클라이언트(와 그 `HttpClient`)를 한 번 만들어 쥐므로, resolver 가 요청마다 새 등록을 돌려주면 요청마다 연결을 새로 연다 — 같은 키가 이어지는 동안 **같은 등록을 보관**해 돌려주고 키가 바뀔 때 새로 만든다. 실패 판정 리더는 `AddIronHiveFailureReader()` 로 한 번 등록한다(`AddIronHive*` 확장은 스스로 한다).
+  ```csharp
+  using IronProw.IronHive;
+
+  // 워크스페이스의 키가 바뀔 때까지 같은 등록을 보관한다
+  var registrations = new System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<ProviderRegistration>>();
+  services.AddIronProw().AddIronHiveFailureReader()
+          .AddTenantResolver((sp, tenant) => registrations.GetOrAdd(tenant, t =>
+              [IronHiveRegistrations.Anthropic("claude", 10, "claude-sonnet-5-5", c => c.ApiKey = "key-of-" + t)]));
+  // BYO 엔드포인트: ByoPresets.Registration("user-endpoint", 30, "grok-4", endpoint)
+  ```
 - 단일 테넌트 경로(`AddProvider`/`AddLMSupplyLocal`, singleton `IChatClient`)는 완전 무변경으로 병존한다.
 
 ### 반복 퇴화 정지 (0.6.0+, opt-in)
