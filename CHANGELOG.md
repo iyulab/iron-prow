@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.25.0] - 2026-12-07
 
 ### Added
 - **A provider key decided after start can be registered through a tenant resolver: `IronHiveRegistrations.OpenAI` / `Anthropic` / `GoogleAI` / `GpuStack` / `OpenAICompatible` and `ByoPresets.Registration(...)` build the `ProviderRegistration` the matching `AddIronHive*` / `AddIronHiveByo` extension adds.** The extensions now delegate to these factories, so both paths open the same client: same id, kind, catalog, one client built on first use and reused for every attempt. A resolver keeps the registration for as long as the key stays the same - a fresh registration per request opens a fresh connection per request. `AddIronHiveFailureReader()` registers the failure reader alone (the `AddIronHive*` extensions still add it themselves).
@@ -18,6 +18,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 ### Dependencies
 - New pin `TokenMeter` 0.18.0 for `IronProw.TokenMeter` (the release that adds capability tiers).
 - Re-pinned sibling package(s) `IronHive.Extensions.AI` 0.81.0 -> 0.82.0, `IronHive.Providers.Anthropic` 0.81.0 -> 0.82.0, `IronHive.Providers.GoogleAI` 0.81.0 -> 0.82.0, `IronHive.Providers.OpenAI` 0.81.0 -> 0.82.0, `IronHive.Providers.OpenAI.Compatible` 0.81.0 -> 0.82.0.
+- Re-pinned sibling package(s) `FluxGuard` 0.28.0 -> 0.29.0, `IronHive.Extensions.AI` 0.82.0 -> 0.83.0, `IronHive.Providers.Anthropic` 0.82.0 -> 0.83.0, `IronHive.Providers.GoogleAI` 0.82.0 -> 0.83.0, `IronHive.Providers.OpenAI` 0.82.0 -> 0.83.0, `IronHive.Providers.OpenAI.Compatible` 0.82.0 -> 0.83.0.
 
 ## [0.24.0] - 2026-12-02
 
