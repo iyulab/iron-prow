@@ -13,6 +13,8 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 - **`ProviderRegistration.Catalog`** (and an optional `catalog` argument of `AddProvider`, `ByoPreset.Catalog`): the name a candidate's models are catalogued under. `AddIronHiveOpenAI` / `AddIronHiveAnthropic` / `AddIronHiveGoogleAI` set `OpenAI` / `Anthropic` / `Google`; the Grok preset sets `xAI`; LAN and local candidates have none.
 
 ### Changed
+- **Breaking by observation (with FluxGuard 0.29.0): `IronProw.FluxGuard` blocks fewer inputs.** The homoglyph check no longer counts punctuation such as the middle dot, and counts Cyrillic or Greek letters only inside words that also hold a Latin letter, so ordinary Korean, Russian and Greek text passes - including instructions written in Russian or Greek, for which the local layer has no patterns.
+- With IronHive 0.83.0, a rotated `ApiKeyResolver` answer goes out on the connection already open; the OpenAI-compatible chat client is no longer rebuilt for it.
 - **Breaking: `ProviderKind.Frontier` is renamed `ProviderKind.Cloud`.** The locus enum named where a provider runs, and `frontier` is now also the top rung of a tier. Migration: replace `ProviderKind.Frontier` with `ProviderKind.Cloud`; a custom `IProviderSelector` that switches on the kind changes the same way. Behaviour is unchanged.
 
 ### Dependencies

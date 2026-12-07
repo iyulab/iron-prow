@@ -70,7 +70,7 @@ public sealed class ConnectionReuseTests
     }
 
     [Fact]
-    public async Task A_rotated_api_key_reaches_the_next_request_and_only_a_rotation_opens_a_new_connection()
+    public async Task A_rotated_api_key_reaches_the_next_request_on_the_same_connection()
     {
         await using var server = CountingServer.Start();
         var key = "key-one";
@@ -91,7 +91,7 @@ public sealed class ConnectionReuseTests
         await chat.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")], cancellationToken: Ct);
 
         server.Authorizations.Should().Equal("Bearer key-one", "Bearer key-one", "Bearer key-two", "Bearer key-two");
-        server.Connections.Should().Be(2, "the generator builds a new inner client when the key changes, then reuses that one");
+        server.Connections.Should().Be(1, "the client asks the key resolver on each request and keeps its connection");
     }
 
     /// <summary>An HTTP/1.1 keep-alive server that answers every POST with a one-word chat completion and counts connections.</summary>
