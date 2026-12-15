@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [0.25.1] - 2026-12-14
+## [0.25.1] - 2026-12-15
 
 ### Fixed
 - **`IronProw.IronHive` restores next to a newer IronHive family again.** 0.25.0 depended on the IronHive providers 0.83.0, which require `IronHive.Abstractions` exactly 0.83.0, so a host that also took `IronHive.Agent` 0.93 or later (Abstractions 0.84.1 / 0.85.0) failed restore with NU1608. This release depends on IronHive 0.85.0. The IronHive providers now leave out a sampling parameter, reasoning effort or response format the model refuses with a 400 and report it as a warning, instead of failing the call (IronHive 0.84.0 / 0.85.0) - such a call is now an answer, not a failure the gateway falls back from.
@@ -12,6 +12,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 ### Dependencies
 - Re-pinned third-party packages: `Microsoft.Extensions.AI.Abstractions` 11.0.0 -> 11.1.0, `Microsoft.Extensions.DependencyInjection.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Options` 11.0.0 -> 11.0.1.
 - Re-pinned sibling package(s) `IronHive.Extensions.AI` 0.83.0 -> 0.85.0, `IronHive.Providers.Anthropic` 0.83.0 -> 0.85.0, `IronHive.Providers.GoogleAI` 0.83.0 -> 0.85.0, `IronHive.Providers.OpenAI` 0.83.0 -> 0.85.0, `IronHive.Providers.OpenAI.Compatible` 0.83.0 -> 0.85.0.
+- Re-pinned sibling package(s) `FluxGuard` 0.29.0 -> 0.30.0, `TokenMeter` 0.18.0 -> 0.19.0.
 
 ## [0.25.0] - 2026-12-07
 
