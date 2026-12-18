@@ -32,7 +32,7 @@ namespace IronProw.LMSupply.Tests;
 public sealed class LocalSafeClientRealModelTests : IAsyncLifetime
 {
     // A thinking-by-default model: the class of model the empty-answer failure needs.
-    private const string Model = "gguf:gemma4-fast";
+    private const string Model = "gguf:gemma4-e2b";
 
     // Small enough that reasoning would consume it whole, large enough for a short answer.
     private const int TightBudget = 64;
