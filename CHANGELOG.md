@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [0.25.4] - 2026-12-18
+
+### Dependencies
+- Re-pinned sibling package(s) `FluxGuard` 0.31.0 -> 0.32.0. No source changes. Through `IronProw.FluxGuard` the guard no
+  longer blocks structured data under a key that ends in a password label (`"CHECK_PASS":{...}`, `"pass":142`); see the
+  FluxGuard 0.32.0 notes.
+
 ## [0.25.3] - 2026-12-18
 
 ### Dependencies
