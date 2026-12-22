@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [0.25.7] - 2026-12-23
+
+### Fixed
+- **`IronProw.IronHive` can be used with IronHive 0.87.0**, which fixes tool loops on Claude Sonnet 5.6, Opus 5.6 and Fable 5.2 that ended with a 400.
+
+### Dependencies
+- Re-pinned sibling package(s) `TokenMeter` 0.20.0 -> 0.21.0.
+- Re-pinned sibling package(s) `IronHive.Extensions.AI` 0.86.1 -> 0.87.0, `IronHive.Providers.Anthropic` 0.86.1 -> 0.87.0, `IronHive.Providers.GoogleAI` 0.86.1 -> 0.87.0, `IronHive.Providers.OpenAI` 0.86.1 -> 0.87.0, `IronHive.Providers.OpenAI.Compatible` 0.86.1 -> 0.87.0.
+
 ## [0.25.6] - 2026-12-22
 
 ### Dependencies
