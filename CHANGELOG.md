@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [0.25.10] - 2026-12-25
+
+### Dependencies
+- Re-pinned sibling package(s) `IronHive.Extensions.AI` 0.89.0 -> 0.89.1, `IronHive.Providers.Anthropic` 0.89.0 -> 0.89.1, `IronHive.Providers.GoogleAI` 0.89.0 -> 0.89.1, `IronHive.Providers.OpenAI` 0.89.0 -> 0.89.1, `IronHive.Providers.OpenAI.Compatible` 0.89.0 -> 0.89.1, `TokenMeter` 0.21.0 -> 0.22.0. No source changes.
+
 ## [0.25.9] - 2026-12-24
 
 ### Dependencies
