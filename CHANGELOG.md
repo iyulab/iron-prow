@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
+## [0.25.11] - 2026-12-27
+
+### Fixed
+- **`IronProw.IronHive` can be used with IronHive 0.90.0**, which sends no credential for an Anthropic or Gemini config without a key, and reports a refusal and a tool call cut at the output limit.
+
+### Dependencies
+- Re-pinned sibling package(s) `IronHive.Extensions.AI` 0.89.1 -> 0.90.0, `IronHive.Providers.Anthropic` 0.89.1 -> 0.90.0, `IronHive.Providers.GoogleAI` 0.89.1 -> 0.90.0, `IronHive.Providers.OpenAI` 0.89.1 -> 0.90.0, `IronHive.Providers.OpenAI.Compatible` 0.89.1 -> 0.90.0, `TokenMeter` 0.22.0 -> 0.23.0. No source changes.
+
 ## [0.25.10] - 2026-12-25
 
 ### Dependencies
