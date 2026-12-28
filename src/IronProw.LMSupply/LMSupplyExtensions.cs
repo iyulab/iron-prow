@@ -2,6 +2,8 @@ using IronProw.Core;
 using LMSupply.Generator;
 using LMSupply.Generator.Abstractions;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace IronProw.LMSupply;
 
@@ -44,6 +46,7 @@ public static class LMSupplyExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(generator);
         ArgumentNullException.ThrowIfNull(probe);
+        builder.Services.AddSingleton(new LocalGeneratorMarker(id, generator));
         var safetyOptions = options ?? new LocalSafetyOptions();
         return builder.AddProvider(id, ProviderKind.Local, priority,
             _ => new LocalSafetyChatClient(generator.AsChatClient(), safetyOptions, probe));
@@ -77,9 +80,30 @@ public static class LMSupplyExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(rawClient);
         ArgumentNullException.ThrowIfNull(probe);
+        if (rawClient.GetService(typeof(ITextGenerator)) is ITextGenerator generator)
+            builder.Services.AddSingleton(new LocalGeneratorMarker(id, generator));
         var safetyOptions = options ?? new LocalSafetyOptions();
         return builder.AddProvider(id, ProviderKind.Local, priority,
             _ => new LocalSafetyChatClient(rawClient, safetyOptions, probe));
+    }
+
+    /// <summary>
+    /// Lets a request name a tier instead of a model - <c>ChatOptions.ModelId = "tier:balanced"</c> - and answers it for the
+    /// local candidates from the model each has loaded (see <see cref="LMSupplyModelAliasResolver"/>). Works beside the
+    /// resolvers of other adapters: a cloud candidate is still answered by its own.
+    /// </summary>
+    /// <param name="builder">The iron-prow builder.</param>
+    /// <param name="configure">Accepts a neighbouring rung, or names the models of candidates registered another way.</param>
+    /// <returns>The same builder for fluent chaining.</returns>
+    public static IronProwBuilder AddLMSupplyAliases(this IronProwBuilder builder, Action<LMSupplyAliasOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        if (configure is not null)
+            builder.Services.Configure(configure);
+        builder.Services.AddOptions<LMSupplyAliasOptions>();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IModelAliasResolver, LMSupplyModelAliasResolver>());
+        return builder;
     }
 
     /// <summary>

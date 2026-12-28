@@ -304,10 +304,11 @@ var response = await chat.GetResponseAsync("Hello", new ChatOptions { ModelId = 
 ```
 
 - 요청의 `ChatOptions.ModelId` 를 `tier:<이름>` 으로 쓰면(`ModelAliases.Tier("balanced")`) 등록된 `IModelAliasResolver` 가 후보마다 보낼 모델을 정한다. `AddTokenMeterAliases()` 는 TokenMeter 카탈로그로 푼다: 단계는 `entry < basic < balanced < advanced < frontier` 이고 **한 공급자 안의 서열**이다(공급자 사이의 동등을 뜻하지 않는다). 계열 이름(`tier:sonnet`)도 받는다.
-- 후보가 어느 카탈로그의 모델인지는 `ProviderRegistration.Catalog` 가 말한다. `AddIronHiveOpenAI` · `AddIronHiveAnthropic` · `AddIronHiveGoogleAI` 와 BYO 프리셋(`ByoPreset.Catalog`)이 채우고, LAN · 로컬 후보는 없다 — 그런 후보는 단계 요청에서 건너뛴다(`ProwTransitionKind.Skipped`, `ProwFailureReason.AliasNotServed`; 호출은 하지 않는다).
+- 후보가 어느 카탈로그의 모델인지는 `ProviderRegistration.Catalog` 가 말한다. `AddIronHiveOpenAI` · `AddIronHiveAnthropic` · `AddIronHiveGoogleAI` 와 BYO 프리셋(`ByoPreset.Catalog`)이 채우고, LAN · 로컬 후보는 없다 — 그런 후보는 다른 해석기가 답하지 않으면 단계 요청에서 건너뛴다(`ProwTransitionKind.Skipped`, `ProwFailureReason.AliasNotServed`; 호출은 하지 않는다).
 - 공급자에 그 단계의 계열이 없으면 이웃 단계로 대신하지 않고 그 후보를 건너뛴다. `TokenMeterAliasOptions.Fallback`(`Lower` / `Higher`)이 가까운 단계를 쓰게 한다. 어느 후보도 풀지 못하면 호출 전에 `InvalidOperationException`.
 - `TokenMeterAliasOptions.AvailableModels` 로 후보 계정이 실제 서빙하는 id 목록(예: BYO 프로브가 나열한 것)을 주면 그 안에서 최신을 고른다.
 - 보낸 구체 모델은 `ProwTransition.ModelId`, 답한 모델은 `ChatResponse.ModelId` 에 있다.
+- 로컬 후보는 `AddLMSupplyAliases()`(`IronProw.LMSupply`)가 푼다: `AddLMSupplyLocal` 로 등록한 후보가 **이미 올려 둔** 모델이 LMSupply 카탈로그에서 그 단계일 때만 답하고, 요청 때문에 모델을 새로 올리지 않는다. 다른 단계의 모델을 올려 둔 후보와 카탈로그에 단계가 없는 모델은 건너뛴다. `LMSupplyAliasOptions.Fallback`(`Lower` / `Higher`)이 가까운 단계를 쓰게 한다. 두 해석기는 함께 등록할 수 있다.
 - 해석기가 하나도 등록되지 않으면 `tier:…` 는 평범한 모델 이름이다. LAN 서버처럼 카탈로그가 없는 후보는 `IModelAliasResolver` 를 직접 구현해(운영자가 단계를 서빙 모델 이름에 매긴 표) 등록한다.
 
 ### 멀티테넌트 — per-tenant provider resolution

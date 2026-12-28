@@ -6,6 +6,11 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ## [Unreleased]
 
+### Added
+- **A local model answers a tier request: `AddLMSupplyAliases()`** (`IronProw.LMSupply`). `ChatOptions.ModelId = "tier:balanced"` was resolved for cloud
+  candidates only, so a fallback onto a local model was passed over. A candidate of `AddLMSupplyLocal` now answers the rung its loaded model holds in the
+  LMSupply catalog; no model is loaded for a request. Off until you call it. `LMSupplyAliasOptions.Fallback` accepts the nearest lower or higher rung.
+
 ### Dependencies
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.145.0 -> 0.146.0.
 
