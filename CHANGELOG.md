@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file. Versions follow
 [Semantic Versioning](https://semver.org/); while the major version is 0, a minor release may contain
 breaking changes, and each one is marked **Breaking** with a migration note.
 
-## [Unreleased]
+## [0.26.0] - 2026-12-29
 
 ### Added
 - **A local model answers a tier request: `AddLMSupplyAliases()`** (`IronProw.LMSupply`). `ChatOptions.ModelId = "tier:balanced"` was resolved for cloud
@@ -13,6 +13,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ### Dependencies
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.145.0 -> 0.146.0.
+- Re-pinned sibling package(s) `FluxGuard` 0.32.0 -> 0.33.0, `TokenMeter` 0.23.0 -> 0.24.0.
 
 ## [0.25.11] - 2026-12-27
 
