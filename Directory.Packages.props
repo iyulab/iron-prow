@@ -29,6 +29,6 @@
     <!-- TokenMeter: model catalog (capability tiers), for IronProw.TokenMeter -->
     <PackageVersion Include="TokenMeter" Version="0.24.0" />
     <!-- LMSupply local-inference packages -->
-    <PackageVersion Include="LMSupply.Generator" Version="0.147.0" />
+    <PackageVersion Include="LMSupply.Generator" Version="0.148.0" />
   </ItemGroup>
 </Project>
