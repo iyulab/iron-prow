@@ -10,6 +10,7 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.146.0 -> 0.147.0.
 - Re-pinned `System.ClientModel` 1.17.0 -> 1.18.0.
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.147.0 -> 0.148.0.
+- Re-pinned sibling package(s) `FluxGuard` 0.33.0 -> 0.34.0.
 
 ## [0.26.0] - 2026-12-29
 
