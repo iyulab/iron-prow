@@ -356,7 +356,7 @@ sealed class ProviderService
 
 ### 반복 퇴화 정지 (0.6.0+, opt-in)
 
-작은 로컬 모델은 같은 단어·구절을 토큰 상한까지 반복하는 퇴화에 빠지곤 한다("concisely concisely concisely …"). `WithDegenerationStop()`은 어떤 `IChatClient`든(게이트웨이 포함) 감싸서, 출력 끝이 짧은 단위(≤ 60자, 글자 포함)의 4회 이상 연속 반복이 되면 생성을 멈춘다. 검사 대상은 출력의 마지막 240자다. Markdown 구조와 구두점 연속(`----`, `| --- |`, `====`, `....`)은 반복으로 보지 않는다. 판정은 좋은 답을 끊지 않는 쪽으로 치우쳐 있다.
+작은 로컬 모델은 같은 단어·구절을 토큰 상한까지 반복하는 퇴화에 빠지곤 한다("concisely concisely concisely …"). `WithDegenerationStop()`은 어떤 `IChatClient`든(게이트웨이 포함) 감싸서, 출력 끝에서 같은 단위(600자까지, 글자 포함)가 4회 이상 잇달아 나오고 그 반복이 모두 합쳐 200자 이상이면 생성을 멈춘다. 그래서 짧은 단어는 여러 번, 긴 문장은 네 번이면 멈추고, 같은 칸이 몇 번 이어지는 표(`| X | X | X | X |`)는 끊지 않는다. 같은 글자 칸이 200자 넘게 이어지는 아주 넓은 표는 끊길 수 있다. Markdown 구조와 구두점 연속(`----`, `| --- |`, `====`, `....`)은 반복으로 보지 않는다. 판정은 좋은 답을 끊지 않는 쪽으로 치우쳐 있다.
 
 ```csharp
 using IronProw.Core;
@@ -371,7 +371,7 @@ IChatClient piped = new ChatClientBuilder(inner)
     .Build();
 ```
 
-`DegenerationOptions` — `Window`(검사할 출력 끝 길이, 기본 240자) · `MaxPeriod`(반복 단위 최대 길이, 기본 60자) · `MinRepeats`(연속 반복 횟수, 기본 4).
+`DegenerationOptions` — `MinRepeatedLength`(반복된 글의 최소 전체 길이, 기본 200자) · `MinRepeats`(최소 연속 반복 횟수, 기본 4) · `MaxPeriod`(반복 단위 최대 길이, 기본 600자) · `Window`(검사할 출력 끝 길이, 기본 2,400자 — `MaxPeriod × MinRepeats` 이상이어야 긴 단위까지 본다). 빨리 멈추는 것이 표보다 중요하면 `MinRepeatedLength` 를 줄인다.
 
 멈춤은 조용한 끝이 아니라 **신호**다. 스트리밍의 마지막 업데이트와 비스트리밍 응답의 `FinishReason`이 `DegenerationStopChatClient.FinishReason`("degeneration")이 되고, 반복된 단위는 `AdditionalProperties[DegenerationStopChatClient.RepeatedUnitKey]`에 실린다. 이미 내보낸 텍스트는 그대로 두고, 안쪽 스트림을 버려 생성을 취소한다. 비스트리밍 호출도 안쪽 스트림으로 받아 조기에 멈춘다. 판정만 필요하면 `DegenerationDetector.FindRepeatingUnit(text)`를 쓴다.
 

@@ -6,6 +6,9 @@ breaking changes, and each one is marked **Breaking** with a migration note.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking: `WithDegenerationStop()` no longer cuts a table whose cells repeat, and stops a loop of whole sentences.** The copies of a repeated unit must now have 200 characters together (`DegenerationOptions.MinRepeatedLength`, new), so `| X | X | X | X |` is left alone, and a unit may be 600 characters long (`MaxPeriod`, was 60; `Window` 2400, was 240). A loop on one word is stopped after about 200 characters instead of at the fourth word. Migration: to stop as early as before, set `MinRepeatedLength = 0`, `MaxPeriod = 60` and `Window = 240`.
+
 ### Dependencies
 - Re-pinned sibling package(s) `LMSupply.Generator` 0.146.0 -> 0.147.0.
 - Re-pinned `System.ClientModel` 1.17.0 -> 1.18.0.

@@ -6,8 +6,8 @@ using Xunit;
 namespace IronProw.Core.Tests;
 
 /// <summary>
-/// The detection rule a consumer shipped for its local and remote generators (window 240, unit ≤ 60, 4 back-to-back
-/// repeats, a unit must contain a letter), moved into the gateway with that consumer's cases.
+/// When the end of an output is a loop: a unit with a letter in it, at least four copies back to back, and 200 characters
+/// of them. Ordinary text, tables whose cells repeat included, is never one.
 /// </summary>
 public class DegenerationStopTests
 {
@@ -17,8 +17,45 @@ public class DegenerationStopTests
     [InlineData("and the and the and the and the and the")]
     [InlineData("요약하면 결론은 결론은 결론은 결론은 ")]
     [InlineData("to to to to to")]
-    public void Repetition_at_the_end_is_degeneration(string text)
-        => DegenerationDetector.FindRepeatingUnit(text).Should().NotBeNull();
+    public void Without_a_least_length_four_copies_are_degeneration(string text)
+        => DegenerationDetector.FindRepeatingUnit(text, new() { MinRepeatedLength = 0 }).Should().NotBeNull();
+
+    [Theory]
+    [InlineData("to ")]
+    [InlineData("concisely ")]
+    [InlineData("결론은 ")]
+    [InlineData("the answer is that ")]
+    [InlineData("This sentence is longer than sixty characters, and the model says it over and over again. ")]
+    public void A_unit_is_degeneration_once_its_copies_are_long_enough_together(string unit)
+    {
+        var needed = Math.Max(4, (int)Math.Ceiling(200.0 / unit.Length));
+        string Output(int copies) => "Here is the summary: " + string.Concat(Enumerable.Repeat(unit, copies));
+
+        DegenerationDetector.FindRepeatingUnit(Output(needed - 1)).Should().BeNull();
+        DegenerationDetector.FindRepeatingUnit(Output(needed)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void A_sentence_of_the_longest_unit_is_found_in_the_default_window()
+    {
+        var unit = string.Concat(Enumerable.Range(0, 200).Select(i => $"{i % 100:00} ")).Insert(5, "x")[..600];
+        DegenerationDetector.FindRepeatingUnit(string.Concat(Enumerable.Repeat(unit, 4))).Should().Be(unit);
+    }
+
+    [Theory]
+    [InlineData("| Visit | Screening | Day 1 | Week 4 | Week 8 | Week 12 |\n| --- | --- | --- | --- | --- | --- |\n| Blood pressure | X | X | X | X | X |\n| Adverse events |  | X | X | X | X |\n")]
+    [InlineData("| Mean (SD) | Mean (SD) | Mean (SD) | Mean (SD) |")]
+    [InlineData("| Outcome | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |")]
+    [InlineData("매우 흔하게 매우 흔하게 매우 흔하게 매우 흔하게")]
+    public void A_table_whose_cells_repeat_is_never_cut(string text)
+    {
+        for (var end = 1; end <= text.Length; end++)
+            DegenerationDetector.FindRepeatingUnit(text.AsSpan(0, end)).Should().BeNull($"the output so far ends at {end}");
+    }
+
+    [Fact]
+    public void A_window_smaller_than_the_least_length_does_not_turn_the_stop_off()
+        => DegenerationDetector.FindRepeatingUnit(string.Concat(Enumerable.Repeat("loop ", 60)), new() { Window = 50 }).Should().NotBeNull();
 
     [Theory]
     [InlineData("Local models can loop on a word; this sentence is ordinary prose with no repeated tail at all.")]
@@ -36,7 +73,7 @@ public class DegenerationStopTests
     [Fact]
     public void Only_the_window_is_read()
     {
-        var text = string.Concat(Enumerable.Repeat("loop ", 10)) + new string('x', 0) +
+        var text = string.Concat(Enumerable.Repeat("loop ", 60)) +
                    " and then the model recovered and wrote a long ordinary ending that has no repetition in it whatsoever, " +
                    "going on for well beyond the inspected window so the early loop is out of sight entirely by now.";
         DegenerationDetector.FindRepeatingUnit(text).Should().BeNull();
@@ -45,7 +82,7 @@ public class DegenerationStopTests
     [Fact]
     public async Task Streaming_stops_at_the_loop_and_says_why()
     {
-        var inner = new ScriptedClient(["The result is ", "concisely ", "concisely ", "concisely ", "concisely ", "concisely ", "never reached"]);
+        var inner = new ScriptedClient(["The result is ", .. Enumerable.Repeat("concisely ", 21), "never reached"]);
         var sut = inner.WithDegenerationStop();
 
         var updates = new List<ChatResponseUpdate>();
@@ -55,7 +92,7 @@ public class DegenerationStopTests
         updates[^1].FinishReason.Should().Be(DegenerationStopChatClient.FinishReason);
         updates[^1].AdditionalProperties![DegenerationStopChatClient.RepeatedUnitKey].Should().Be("concisely ");
         string.Concat(updates.Select(u => u.Text)).Should().NotContain("never reached");
-        inner.Pulled.Should().Be(5, "the inner stream is abandoned at the fourth repeat");
+        inner.Pulled.Should().Be(21, "the inner stream is abandoned once 200 characters repeat");
         inner.Disposed.Should().BeTrue();
     }
 
@@ -77,7 +114,7 @@ public class DegenerationStopTests
     public async Task Non_streaming_call_stops_early_and_reports_the_finish_reason()
     {
         var inner = new ScriptedClient(["word ", "word ", "word ", "word ", "word ", "word ", "word ", "word "]);
-        var sut = inner.WithDegenerationStop();
+        var sut = inner.WithDegenerationStop(o => o.MinRepeatedLength = 0);
 
         var response = await sut.GetResponseAsync([new(ChatRole.User, "hi")], cancellationToken: TestContext.Current.CancellationToken);
 

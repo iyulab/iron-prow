@@ -6,19 +6,29 @@ namespace IronProw.Core;
 /// <summary>How <see cref="DegenerationDetector"/> recognizes a generation stuck repeating itself.</summary>
 public sealed class DegenerationOptions
 {
-    /// <summary>How many trailing characters of the output are inspected. Default 240.</summary>
-    public int Window { get; set; } = 240;
+    /// <summary>
+    /// How many trailing characters of the output are inspected, and never fewer than <see cref="MinRepeatedLength"/>. A unit
+    /// is found only when <see cref="MinRepeats"/> copies of it fit. Default 2400.
+    /// </summary>
+    public int Window { get; set; } = 2400;
 
-    /// <summary>The longest repeating unit, in characters. Default 60.</summary>
-    public int MaxPeriod { get; set; } = 60;
+    /// <summary>The longest repeating unit, in characters. Default 600, a long sentence.</summary>
+    public int MaxPeriod { get; set; } = 600;
 
-    /// <summary>How many back-to-back copies of a unit at the end of the output count as degeneration. Default 4.</summary>
+    /// <summary>The fewest back-to-back copies of a unit at the end of the output that count as degeneration. Default 4.</summary>
     public int MinRepeats { get; set; } = 4;
+
+    /// <summary>
+    /// The fewest characters all the copies together must have, so that a short unit has to repeat more often than a long
+    /// one: the same cell four times in a table row is a table, the same word over 200 characters is a loop. Default 200;
+    /// 0 leaves <see cref="MinRepeats"/> alone to decide.
+    /// </summary>
+    public int MinRepeatedLength { get; set; } = 200;
 }
 
 /// <summary>
 /// Recognizes the repetition loop small models fall into ("concisely concisely concisely …"): the end of the output is
-/// one short unit repeated back to back. A unit with no letter in it is never degeneration — Markdown structure and
+/// one unit, from a word to a long sentence, repeated back to back. A unit with no letter in it is never degeneration — Markdown structure and
 /// punctuation runs (<c>----</c>, <c>| --- |</c>, <c>====</c>, <c>....</c>, <c>!!!!</c>) repeat legitimately.
 /// Biased toward letting a good answer through: a miss costs tokens, a false stop costs the answer.
 /// </summary>
@@ -27,20 +37,26 @@ public static class DegenerationDetector
     /// <summary>
     /// Returns the repeating unit when the end of <paramref name="text"/> is <see cref="DegenerationOptions.MinRepeats"/>
     /// or more back-to-back copies of a unit of at most <see cref="DegenerationOptions.MaxPeriod"/> characters that
-    /// contains a letter; otherwise null. Only the last <see cref="DegenerationOptions.Window"/> characters are read.
+    /// contains a letter, and the copies have <see cref="DegenerationOptions.MinRepeatedLength"/> characters or more;
+    /// otherwise null. Only the last <see cref="DegenerationOptions.Window"/> characters are read.
     /// </summary>
     public static string? FindRepeatingUnit(ReadOnlySpan<char> text, DegenerationOptions? options = null)
     {
         options ??= Defaults;
         var repeats = Math.Max(2, options.MinRepeats);
-        var tail = text.Length > options.Window ? text[^options.Window..] : text;
+        var window = Math.Max(options.Window, options.MinRepeatedLength);
+        var tail = text.Length > window ? text[^window..] : text;
         if (tail.Length < repeats * 2)
             return null;
 
         var maxPeriod = Math.Min(options.MaxPeriod, tail.Length / repeats);
         for (var period = 1; period <= maxPeriod; period++)
         {
-            var span = tail[^(period * repeats)..];
+            // Whole copies, rounded up, so a unit of 60 characters needs four and one of two characters a hundred.
+            var copies = Math.Max(repeats, (options.MinRepeatedLength + period - 1) / period);
+            if (period * copies > tail.Length)
+                continue;
+            var span = tail[^(period * copies)..];
             var periodic = true;
             for (var i = period; i < span.Length; i++)
             {
@@ -96,8 +112,8 @@ public sealed class DegenerationStopChatClient(IChatClient inner, DegenerationOp
         IEnumerable<ChatMessage> messages, ChatOptions? options = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        // The detector reads only the last Window characters; keep a little more so a unit straddling updates is whole.
-        var keep = Math.Max(_options.Window, 1) * 2;
+        // The detector reads only this much of the end.
+        var keep = Math.Max(Math.Max(_options.Window, _options.MinRepeatedLength), 1);
         var tail = new System.Text.StringBuilder();
         string? responseId = null;
         string? messageId = null;
